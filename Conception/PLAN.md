@@ -1,7 +1,5 @@
 # Plan
 
----
-
 ## Scope of the document
 
 This plan is divided into several sections and documents the various milestones achieved throughout the project. It serves both as a way for me to plan the project's implementation and to keep track of what has been done and in what order.
