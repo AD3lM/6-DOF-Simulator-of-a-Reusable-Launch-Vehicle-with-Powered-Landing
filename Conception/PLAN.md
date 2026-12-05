@@ -17,4 +17,5 @@ Frame the context I am building this project.
 - [ ] List of hypothesis of the simulation.
 - [ ] Norms of referential, unit (SI) and quaternions.
 - [x] Setting Git public repository.
-- [ ] Placeholder test to try pytest.
+- [x] Workflow Git Action for automated test.
+- [ ] Add a linter and a coverage.
