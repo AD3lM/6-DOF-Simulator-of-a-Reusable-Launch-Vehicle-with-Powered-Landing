@@ -10,10 +10,10 @@ This plan is divided into several sections and documents the various milestones 
 
 Frame the context I am building this project.
 
-- [ ] Rocket used for the simulation.
-- [ ] Public dataset of mass, thrust, geometry etc.
-- [ ] List of hypothesis of the simulation.
-- [ ] Norms of referential, unit (SI) and quaternions.
+- [x] Rocket used for the simulation.
+- [x] Public dataset of mass, thrust, geometry etc.
+- [x] List of hypothesis of the simulation.
+- [x] Norms of referential, unit (SI) and quaternions.
 - [x] Setting Git public repository.
 - [x] Workflow Git Action for automated test.
 - [ ] Add a linter and a coverage.
