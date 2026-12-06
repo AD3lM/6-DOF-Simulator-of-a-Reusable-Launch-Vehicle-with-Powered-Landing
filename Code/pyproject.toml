@@ -3,6 +3,7 @@ name = "launcher-6dof-simulator"
 version = "1.0.0"
 requires-python = ">=3.15"
 dependencies = [
+     "numpy",
 ]
 
 [project.optional-dependencies]
