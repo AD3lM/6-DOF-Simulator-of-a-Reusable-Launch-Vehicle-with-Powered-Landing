@@ -17,3 +17,11 @@ Frame the context I am building this project.
 - [x] Setting Git public repository.
 - [x] Workflow Git Action for automated test.
 - [ ] Add a linter and a coverage.
+
+### Part 1 : Mathematical tools
+
+All the mathematical tools used throughout the project. They are explicitly implemented in this project for educational purposes. The validity of this implementation can be verified using a mathematical library with a proven track record of reliability.
+
+- [ ] Matrix rotation, multiplication, addition etc. functions.
+- [ ] Quaternion multiplication, conjugated and conversions functions.
+- [ ] Differential Equation Solver - RK4 - and Order of Convergence.
