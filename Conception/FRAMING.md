@@ -117,6 +117,11 @@ For the simulation of the re-entry vehicle with 6 degrees of freedom, I need to 
 - I set the simulation in a geocentric coordinate system to account for the Earth's rotation.
 - The entire project will use units from the International System of Units (SI).
 - As for the quaternion convention, I will use the JPL convention, since that is the one used in the aerospace industry.
+> Quaternions are written with the scalar part in the last position:
+> $$\mathbf{q} = [q_i,\ q_j,\ q_k,\ q_w]^T = [\mathbf{q}_v^T,\ q_w]^T$$
+>
+> The project also uses the convention $ji = k$ (hence $ij = -k$), i.e. the JPL convention:
+> $$i^2 = j^2 = k^2 = -ijk = -1 , \qquad ij = -k, \quad jk = -i, \quad ki = -j, \qquad ji = k, \quad kj = i, \quad ik = j$$
 
 ## References
 
