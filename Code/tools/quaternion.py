@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""
-Author: Adrien Delmas
+"""Quaternion operations.
+
+Author: Adrien Delmass
 Date: 06/12/2026
 Description: Quaternion operations. They are explicitly
              implemented in this project for educational purposes.
@@ -11,24 +12,32 @@ Description: Quaternion operations. They are explicitly
 # Library
 import numpy as np
 
-def quat_add(quaternion1: list, quaternion2: list) -> list:
-    """Add two quaternions"""
-    result = [0,0,0,0]
+
+def _check_quaternion(*quaternions: list) -> None:
+    """Check the length and the values of one or more quaternions."""
     valid_type = (int, float, np.number)
 
-    # Checking the type
-    if type(quaternion1) != list or type(quaternion2) != list:
-        raise TypeError("This is not the correct type for a quaternion")
-
     # Checking the length
-    if len(quaternion1) != 4 or len(quaternion2) != 4:
+    if any(len(quaternion) != 4 for quaternion in quaternions):
         raise ValueError("The quaternions aren't defined properly, "
                          "one or more term are missing")
 
     # Checking the values of the quaternions
-    if not all(isinstance(x, valid_type) and not isinstance(x, bool) 
-               for x in quaternion1 + quaternion2):
+    if not all(isinstance(x, valid_type) and not isinstance(x, bool)
+               for quaternion in quaternions for x in quaternion):
         raise TypeError("This is not the correct type for a value of a quaternion")
+
+def quat_add(quaternion1: list, quaternion2: list) -> list:
+    """Add two quaternions."""
+    result = [0,0,0,0]
+
+    # Checking the type
+    if not isinstance(quaternion1, list) \
+    or not isinstance(quaternion2, list):
+        raise TypeError("This is not the correct type for a quaternion")
+
+    # Checking the length and the values
+    _check_quaternion(quaternion1, quaternion2)
 
     for index in range (len(quaternion1)):
         result[index] = quaternion1[index] + quaternion2[index]
@@ -36,10 +45,10 @@ def quat_add(quaternion1: list, quaternion2: list) -> list:
     return result
 
 def quat_mult(
-        element1: int | float | np.number | list, 
+        element1: int | float | np.number | list,
         element2: int | float | np.number | list
         ) -> list:
-    """Multiply a quaternion with a scalar or a quaternion"""
+    """Multiply a quaternion with a scalar or a quaternion."""
     result = [0,0,0,0]
     valid_type = (int, float, np.number)
 
@@ -54,27 +63,12 @@ def quat_mult(
     if not (isinstance(element1, list) or isinstance(element2, list)):
         raise TypeError("No quaternion found in the multiplication")
 
+    # Checking the length and the values of each quaternion
     if isinstance(element1, list):
-        # Checking the length for quaternion
-        if len(element1) != 4 :
-            raise ValueError("The quaternions aren't defined properly, "
-                             "one or more term are missing")
-        # Checking the values of the quaternion
-        if not all(isinstance(x, valid_type) and not isinstance(x, bool) 
-                                   for x in element1):
-            raise TypeError("This is not the correct type for a value"
-                            " of a quaternion")
+        _check_quaternion(element1)
     if isinstance(element2, list):
-        # Checking the length for quaternions
-        if len(element2) != 4 :
-            raise ValueError("The quaternions aren't defined properly, "
-                                "one or more term are missing")
-        # Checking the values of the quaternion
-        if not all(isinstance(x, valid_type) and not isinstance(x, bool) 
-                           for x in element2):
-            raise TypeError("This is not the correct type for a value"
-                            " of a quaternion")
-    
+        _check_quaternion(element2)
+
     # If we have only one scalar
     if isinstance(element1, valid_type):
         for index in range(4):
