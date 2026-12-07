@@ -177,3 +177,50 @@ def test_multiplicationtypevalues(element1, element2):
     """Test the type condition on the values of the quaternion."""
     with pytest.raises(TypeError, match="type for a value of a quaternion"):
         quat.quat_mult(element1, element2)
+
+# =========================
+#        CONJUGATE
+# =========================
+
+@pytest.mark.parametrize(("quaternion", "expected"), [
+    (quaternion1, quaternion1_conjugate),
+    (quaternion7, [-2, 1, 0, 3]),
+    (quaternion3, [-78450.25, -452, -57452.1, 123]),
+    (unit_i, minus_i),
+    (unit_j, minus_j),
+    (unit_k, minus_k),
+    (unit_w, unit_w),
+])
+def test_conjugateresult(quaternion, expected):
+    """Test that the vector part is negated and the scalar part is kept."""
+    assert quat.quat_conj(quaternion) == expected
+
+@pytest.mark.parametrize(("left", "right"), [
+    (quaternion1, quaternion2),
+    (quaternion2, quaternion7),
+    (quaternion3, quaternion4),
+    (unit_i, unit_j),
+])
+def test_conjugatereversesproduct(left, right):
+    """Test that (pq)* = q*p*."""
+    conjugate_of_product = quat.quat_conj(quat.quat_mult(left, right))
+    reversed_product = quat.quat_mult(quat.quat_conj(right), quat.quat_conj(left))
+    assert conjugate_of_product == pytest.approx(reversed_product)
+
+@pytest.mark.parametrize("element", ["test", None, (1, 2, 3, 4), 2, True])
+def test_conjugatetype(element):
+    """Test the type condition."""
+    with pytest.raises(TypeError, match="type for a quaternion"):
+        quat.quat_conj(element)
+
+@pytest.mark.parametrize("quaternion", [[], [0, 1, 2], [0, 1, 2, 3, 4]])
+def test_conjugatelength(quaternion):
+    """Test the length condition."""
+    with pytest.raises(ValueError, match="aren't defined properly"):
+        quat.quat_conj(quaternion)
+
+@pytest.mark.parametrize("quaternion", [quaternion6, [1, "2", 3, 4], [1, None, 3, 4]])
+def test_conjugatetypevalues(quaternion):
+    """Test the type condition on the values of the quaternion."""
+    with pytest.raises(TypeError, match="type for a value of a quaternion"):
+        quat.quat_conj(quaternion)

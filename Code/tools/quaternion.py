@@ -12,6 +12,9 @@ Description: Quaternion operations. They are explicitly
 # Library
 import numpy as np
 
+# =================================
+#         PRIVATE FUNCTIONS
+# =================================
 
 def _check_quaternion(*quaternions: list) -> None:
     """Check the length and the values of one or more quaternions."""
@@ -26,6 +29,10 @@ def _check_quaternion(*quaternions: list) -> None:
     if not all(isinstance(x, valid_type) and not isinstance(x, bool)
                for quaternion in quaternions for x in quaternion):
         raise TypeError("This is not the correct type for a value of a quaternion")
+
+# =================================
+#       OPERATIONS FUNCTIONS
+# =================================
 
 def quat_add(quaternion1: list, quaternion2: list) -> list:
     """Add two quaternions."""
@@ -97,4 +104,21 @@ def quat_mult(
                 - element1[1]*element2[1] \
                 - element1[2]*element2[2] \
                 + element1[3]*element2[3]   # scalar term
+    return result
+
+def quat_conj(quaternion: list) -> list:
+    """Conjugate of the quaternion."""
+    result = [0, 0, 0, 0]
+
+    # Checking the type
+    if not isinstance(quaternion, list):
+        raise TypeError("This is not the correct type for a quaternion")
+
+    # Checking the length and the values
+    _check_quaternion(quaternion)
+
+    for index in range(3):
+        result[index] = quaternion[index] * -1  # -Im(quaternion)
+    result[3] = quaternion[3]   # Re(quaternion)
+
     return result
