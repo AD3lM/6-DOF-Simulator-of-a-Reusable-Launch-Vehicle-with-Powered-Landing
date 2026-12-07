@@ -19,6 +19,18 @@ quaternion4 = [78, 85446.25, 9744, 5214.3]
 quaternion5 = [np.float64(4572.12), np.float32(754821.245875),
                np.float64(17.45826), np.float32(4875.524)]
 quaternion6 = [45, 7, 86, True]
+quaternion7 = [2, -1, 0, 3]
+quaternion1_conjugate = [-1, -2, -3, 4]
+
+# Basis quaternions [i, j, k, w]
+unit_i = [1, 0, 0, 0]
+unit_j = [0, 1, 0, 0]
+unit_k = [0, 0, 1, 0]
+unit_w = [0, 0, 0, 1]
+minus_i = [-1, 0, 0, 0]
+minus_j = [0, -1, 0, 0]
+minus_k = [0, 0, -1, 0]
+minus_w = [0, 0, 0, -1]
 
 # =========================
 #         ADDITION 
@@ -53,3 +65,113 @@ def test_additiontypevalues():
     """Test the type condtion on the values of the quaternion"""
     with pytest.raises(TypeError):
         quat.quat_add(quaternion1, quaternion6)
+
+# =========================
+#      MULTIPLICATION
+# =========================
+
+@pytest.mark.parametrize("left, right, expected", [
+    (unit_i, unit_i, minus_w),
+    (unit_j, unit_j, minus_w),
+    (unit_k, unit_k, minus_w),
+    (unit_i, unit_j, minus_k),
+    (unit_j, unit_i, unit_k),
+    (unit_j, unit_k, minus_i),
+    (unit_k, unit_j, unit_i),
+    (unit_k, unit_i, minus_j),
+    (unit_i, unit_k, unit_j),
+])
+def test_multiplicationbasis(left, right, expected):
+    """Test the JPL multiplication table (ji = k)"""
+    assert quat.quat_mult(left, right) == expected
+
+def test_multiplicationresult():
+    """Test the result of the product of two quaternions"""
+    assert quat.quat_mult(quaternion1, quaternion2) == [32, 32, 56, -6]
+    assert quat.quat_mult(quaternion2, quaternion1) == [24, 48, 48, -6]    # Not commutative
+    assert quat.quat_mult(quaternion1, unit_w) == quaternion1              # Identity
+    assert quat.quat_mult(unit_w, quaternion1) == quaternion1
+    assert quat.quat_mult(quaternion1, [0, 0, 0, 0]) == [0, 0, 0, 0]
+    assert quat.quat_mult(quaternion1, quaternion1_conjugate) == [0, 0, 0, 30]  # Squared norm
+
+def test_multiplicationassociativity():
+    """Test that (pq)r = p(qr)"""
+    left = quat.quat_mult(quat.quat_mult(quaternion1, quaternion2), quaternion7)
+    right = quat.quat_mult(quaternion1, quat.quat_mult(quaternion2, quaternion7))
+    assert left == right
+
+def test_multiplicationdistributivity():
+    """Test that p(q + r) = pq + pr"""
+    left = quat.quat_mult(quaternion1, quat.quat_add(quaternion2, quaternion7))
+    right = quat.quat_add(quat.quat_mult(quaternion1, quaternion2),
+                          quat.quat_mult(quaternion1, quaternion7))
+    assert left == right
+
+def test_multiplicationfloat():
+    """Test the product with float and numpy values"""
+    assert quat.quat_mult([0.5, 0.1, -0.2, 1.5], quaternion1) == pytest.approx(
+                                                        [2.8, 5.1, 2.8, 5.9]
+                                                    )
+    assert quat.quat_mult([np.float64(value) for value in quaternion1],
+                          quaternion2) == pytest.approx([32, 32, 56, -6])
+
+@pytest.mark.parametrize("scalar, expected", [
+    (2, [2, 4, 6, 8]),
+    (-1, [-1, -2, -3, -4]),
+    (0, [0, 0, 0, 0]),
+    (0.5, [0.5, 1.0, 1.5, 2.0]),
+    (np.float64(2.5), [2.5, 5.0, 7.5, 10.0]),
+    (np.int32(3), [3, 6, 9, 12]),
+])
+def test_multiplicationscalar(scalar, expected):
+    """Test the product with a scalar, on both sides"""
+    assert quat.quat_mult(scalar, quaternion1) == pytest.approx(expected)
+    assert quat.quat_mult(quaternion1, scalar) == pytest.approx(expected)
+
+def test_multiplicationnomutation():
+    """Test that the inputs are not modified"""
+    left = [1, 2, 3, 4]
+    right = [5, 6, 7, 8]
+    quat.quat_mult(left, right)
+    quat.quat_mult(2, left)
+    assert left == [1, 2, 3, 4]
+    assert right == [5, 6, 7, 8]
+
+@pytest.mark.parametrize("element1, element2", [
+    (quaternion1, "test"),
+    ("test", quaternion1),
+    (quaternion1, None),
+    (quaternion1, (1, 2, 3, 4)),
+    (quaternion1, True),
+    (True, quaternion1),
+    (2, 3),                         # No quaternion
+])
+def test_multiplicationtype(element1, element2):
+    """Test the type condition"""
+    with pytest.raises(TypeError):
+        quat.quat_mult(element1, element2)
+
+@pytest.mark.parametrize("element1, element2", [
+    (quaternion1, [0, 1, 2]),
+    ([0, 1, 2], quaternion1),
+    (quaternion1, [0, 1, 2, 3, 4]),
+    (quaternion1, []),
+    (2, [0, 1, 2]),
+    ([0, 1, 2], 2),
+])
+def test_multiplicationlength(element1, element2):
+    """Test the length condition"""
+    with pytest.raises(ValueError):
+        quat.quat_mult(element1, element2)
+
+@pytest.mark.parametrize("element1, element2", [
+    (quaternion1, quaternion6),
+    (quaternion6, quaternion1),
+    (2, quaternion6),
+    (quaternion1, [1, "2", 3, 4]),
+    ([1, None, 3, 4], quaternion1),
+])
+def test_multiplicationtypevalues(element1, element2):
+    """Test the type condition on the values of the quaternion"""
+    with pytest.raises(TypeError):
+        quat.quat_mult(element1, element2)
