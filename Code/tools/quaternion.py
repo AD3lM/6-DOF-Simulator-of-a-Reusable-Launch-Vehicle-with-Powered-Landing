@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Quaternion operations.
 
-Author: Adrien Delmass
+Author: Adrien Delmas
 Date: 06/12/2026
 Description: Quaternion operations. They are explicitly
              implemented in this project for educational purposes.
@@ -79,23 +79,22 @@ def quat_mult(
             result[index] = element2 * element1[index]
         return result
 
-    # If we have two quaternions
-    if isinstance(element1, list) and isinstance(element2, list):
-        # If we develop the terms and group them we got those 4 lines
-        result[0] = element1[0]*element2[3]   \
-                    - element1[1]*element2[2] \
-                    + element1[2]*element2[1] \
-                    + element1[3]*element2[0]   # i term
-        result[1] = element1[0]*element2[2]   \
-                    + element1[1]*element2[3] \
-                    - element1[2]*element2[0] \
-                    + element1[3]*element2[1]   # j term
-        result[2] = - element1[0]*element2[1] \
-                    + element1[1]*element2[0] \
-                    + element1[2]*element2[3] \
-                    + element1[3]*element2[2]   # k term
-        result[3] = - element1[0]*element2[0] \
-                    - element1[1]*element2[1] \
-                    - element1[2]*element2[2] \
-                    + element1[3]*element2[3]   # scalar term
-        return result
+    # Else we have two quaternions
+    # If we develop the terms and group them we got those 4 lines
+    result[0] = element1[0]*element2[3]   \
+                - element1[1]*element2[2] \
+                + element1[2]*element2[1] \
+                + element1[3]*element2[0]   # i term
+    result[1] = element1[0]*element2[2]   \
+                + element1[1]*element2[3] \
+                - element1[2]*element2[0] \
+                + element1[3]*element2[1]   # j term
+    result[2] = - element1[0]*element2[1] \
+                + element1[1]*element2[0] \
+                + element1[2]*element2[3] \
+                + element1[3]*element2[2]   # k term
+    result[3] = - element1[0]*element2[0] \
+                - element1[1]*element2[1] \
+                - element1[2]*element2[2] \
+                + element1[3]*element2[3]   # scalar term
+    return result
