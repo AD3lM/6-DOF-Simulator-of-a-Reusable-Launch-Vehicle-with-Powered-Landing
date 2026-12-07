@@ -1,0 +1,46 @@
+# Before pushing we execute the linter locally, here are the commands :
+# python -m pip install -e ".[dev]" if not already done 
+# python -m ruff check .
+# python -m ruff check . --diff
+# python -m ruff check . --fix
+
+name: lint
+
+on:                            
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:                   
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ruff:
+    runs-on: ubuntu-24.04  
+    timeout-minutes: 5
+
+    defaults:
+      run:
+        working-directory: Code
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+          cache: pip
+          cache-dependency-path: Code/pyproject.toml
+
+      - name: Install dependencies
+        run: python -m pip install -e ".[dev]"
+
+      - name: Run the linter
+        run: python -m ruff check . --output-format=github
