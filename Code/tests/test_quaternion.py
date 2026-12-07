@@ -23,6 +23,7 @@ quaternion5 = [np.float64(4572.12), np.float32(754821.245875),
 quaternion6 = [45, 7, 86, True]
 quaternion7 = [2, -1, 0, 3]
 quaternion1_conjugate = [-1, -2, -3, 4]
+quaternion8 = [1, 2, 2, 4]      # Norm = 5
 
 # Basis quaternions [i, j, k, w]
 unit_i = [1, 0, 0, 0]
@@ -224,3 +225,62 @@ def test_conjugatetypevalues(quaternion):
     """Test the type condition on the values of the quaternion."""
     with pytest.raises(TypeError, match="type for a value of a quaternion"):
         quat.quat_conj(quaternion)
+
+# =========================
+#           NORM
+# =========================
+
+@pytest.mark.parametrize(("quaternion", "expected"), [
+    (quaternion8, 5),
+    (quaternion1, np.sqrt(30)),
+    (quaternion1_negative, np.sqrt(30)),
+    (quaternion1_conjugate, np.sqrt(30)),
+    ([0.5, -0.5, 0.5, -0.5], 1),
+    ([0, 0, 0, 0], 0),
+    (unit_i, 1),
+    (unit_w, 1),
+    (minus_k, 1),
+])
+def test_normresult(quaternion, expected):
+    """Test the result of the norm."""
+    assert quat.quat_norm(quaternion) == pytest.approx(expected)
+
+@pytest.mark.parametrize("quaternion", [
+    quaternion1, quaternion2, quaternion3, quaternion7, quaternion8
+])
+def test_normsquared(quaternion):
+    """Test that q q* = [0, 0, 0, norm(q)^2]."""
+    product = quat.quat_mult(quaternion, quat.quat_conj(quaternion))
+    expected = [0, 0, 0, quat.quat_norm(quaternion) ** 2]
+    assert product == pytest.approx(expected, abs=1e-6)    # abs: round-off around 0
+
+@pytest.mark.parametrize(("left", "right"), [
+    (quaternion1, quaternion2),
+    (quaternion2, quaternion7),
+    (quaternion3, quaternion4),
+    (quaternion8, quaternion1),
+    (unit_i, unit_j),
+])
+def test_normproduct(left, right):
+    """Test that norm(pq) = norm(qp) = norm(p) norm(q)."""
+    expected = quat.quat_norm(left) * quat.quat_norm(right)
+    assert quat.quat_norm(quat.quat_mult(left, right)) == pytest.approx(expected)
+    assert quat.quat_norm(quat.quat_mult(right, left)) == pytest.approx(expected)
+
+@pytest.mark.parametrize("element", ["test", None, (1, 2, 3, 4), 2, True])
+def test_normtype(element):
+    """Test the type condition."""
+    with pytest.raises(TypeError, match="type for a quaternion"):
+        quat.quat_norm(element)
+
+@pytest.mark.parametrize("quaternion", [[], [0, 1, 2], [0, 1, 2, 3, 4]])
+def test_normlength(quaternion):
+    """Test the length condition."""
+    with pytest.raises(ValueError, match="aren't defined properly"):
+        quat.quat_norm(quaternion)
+
+@pytest.mark.parametrize("quaternion", [quaternion6, [1, "2", 3, 4], [1, None, 3, 4]])
+def test_normtypevalues(quaternion):
+    """Test the type condition on the values of the quaternion."""
+    with pytest.raises(TypeError, match="type for a value of a quaternion"):
+        quat.quat_norm(quaternion)

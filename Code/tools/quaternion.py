@@ -122,3 +122,19 @@ def quat_conj(quaternion: list) -> list:
     result[3] = quaternion[3]   # Re(quaternion)
 
     return result
+
+def quat_norm(quaternion: list) -> int | float | np.number:
+    """Norm of the quaternion."""
+    # Checking the type
+    if not isinstance(quaternion, list):
+        raise TypeError("This is not the correct type for a quaternion")
+
+    # Checking the length and the values
+    _check_quaternion(quaternion)
+
+    return np.sqrt(
+        quaternion[0]**2
+        + quaternion[1]**2
+        + quaternion[2]**2
+        + quaternion[3]**2
+        )
