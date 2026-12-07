@@ -284,3 +284,62 @@ def test_normtypevalues(quaternion):
     """Test the type condition on the values of the quaternion."""
     with pytest.raises(TypeError, match="type for a value of a quaternion"):
         quat.quat_norm(quaternion)
+
+# =========================
+#          INVERSE
+# =========================
+
+@pytest.mark.parametrize(("quaternion", "expected"), [
+    (quaternion1, [-1 / 30, -2 / 30, -3 / 30, 4 / 30]),
+    (quaternion8, [-0.04, -0.08, -0.08, 0.16]),
+    ([0, 0, 0, 2], [0, 0, 0, 0.5]),
+    ([0.5, 0.5, 0.5, 0.5], [-0.5, -0.5, -0.5, 0.5]),
+    (unit_i, minus_i),
+    (unit_j, minus_j),
+    (unit_k, minus_k),
+    (unit_w, unit_w),
+])
+def test_inverseresult(quaternion, expected):
+    """Test that the inverse is q* / norm(q)^2."""
+    assert quat.quat_inv(quaternion) == pytest.approx(expected)
+
+def test_inversereturntype():
+    """Test that the inverse is returned as a list, like the other operations."""
+    assert isinstance(quat.quat_inv(quaternion1), list)
+
+@pytest.mark.parametrize("quaternion", [
+    quaternion1, quaternion2, quaternion3, quaternion7, quaternion8
+])
+def test_inverseidentity(quaternion):
+    """Test that q q^-1 = q^-1 q = [0, 0, 0, 1]."""
+    inverse = quat.quat_inv(quaternion)
+    assert quat.quat_mult(quaternion, inverse) == pytest.approx(unit_w)
+    assert quat.quat_mult(inverse, quaternion) == pytest.approx(unit_w)
+
+@pytest.mark.parametrize("element", ["test", None, (1, 2, 3, 4), 2, True])
+def test_inversetype(element):
+    """Test the type condition."""
+    with pytest.raises(TypeError, match="type for a quaternion"):
+        quat.quat_inv(element)
+
+@pytest.mark.parametrize("quaternion", [[], [0, 1, 2], [0, 1, 2, 3, 4]])
+def test_inverselength(quaternion):
+    """Test the length condition."""
+    with pytest.raises(ValueError, match="aren't defined properly"):
+        quat.quat_inv(quaternion)
+
+@pytest.mark.parametrize("quaternion", [quaternion6, [1, "2", 3, 4], [1, None, 3, 4]])
+def test_inversetypevalues(quaternion):
+    """Test the type condition on the values of the quaternion."""
+    with pytest.raises(TypeError, match="type for a value of a quaternion"):
+        quat.quat_inv(quaternion)
+
+@pytest.mark.parametrize("quaternion", [
+    [0, 0, 0, 0],
+    [0.0, -0.0, 0.0, 0.0],
+    [np.float64(0), np.float32(0), np.int32(0), 0],
+])
+def test_inversezero(quaternion):
+    """Test that a zero quaternion cannot be inverted."""
+    with pytest.raises(ValueError, match="zero quaternion cannot be inverted"):
+        quat.quat_inv(quaternion)

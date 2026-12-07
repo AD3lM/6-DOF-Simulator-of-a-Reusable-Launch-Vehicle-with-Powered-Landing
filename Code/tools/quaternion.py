@@ -138,3 +138,18 @@ def quat_norm(quaternion: list) -> int | float | np.number:
         + quaternion[2]**2
         + quaternion[3]**2
         )
+
+def quat_inv(quaternion: list) -> list:
+    """Inverse of a quaternion."""
+    # Checking the type
+    if not isinstance(quaternion, list):
+        raise TypeError("This is not the correct type for a quaternion")
+
+    # Checking the length and the values
+    _check_quaternion(quaternion)
+
+    # Checking if the quaternion is zero
+    if quaternion == [0, 0, 0, 0]:
+        raise ValueError("A zero quaternion cannot be inverted")
+
+    return quat_mult(1 / quat_norm(quaternion)**2, quat_conj(quaternion))
