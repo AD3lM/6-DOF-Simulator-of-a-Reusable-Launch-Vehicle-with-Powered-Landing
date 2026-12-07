@@ -9,6 +9,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest",
+    "pytest-cov",
     "ruff==0.17.6"
 ]
 
@@ -17,3 +18,12 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "NPY", "PT", "SIM", "UP", "D", "C90"]
+
+[tool.coverage.run]
+branch = true
+source = ["tools"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 90
+include_namespace_packages = true

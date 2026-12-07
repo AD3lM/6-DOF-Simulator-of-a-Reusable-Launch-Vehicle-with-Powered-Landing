@@ -36,5 +36,5 @@ jobs:
       - name: Install test dependencies
         run: python -m pip install -e ".[dev]"
 
-      - name: Start the tests
-        run: python -m pytest
+      - name: Start the tests with coverage
+        run: python -m pytest --cov # python -m pytest --cov --cov-report=html
