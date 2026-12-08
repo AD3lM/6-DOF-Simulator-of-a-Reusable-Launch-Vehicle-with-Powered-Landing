@@ -43,10 +43,25 @@ def f_oscillator(t, y):
     return np.array([y[1], -y[0]])
 
 def call_slope(slope, function, t_n, y_n, h=0.5):
-    """Call any slope, k1 being the only one without a step."""
+    """Compute any slope, chaining the previous ones from k1."""
+    value = rk4.k1(function, t_n, y_n)
+    for next_slope in slopes_with_step[:all_slopes.index(slope)]:
+        value = next_slope(function, t_n, y_n, value, h)
+    return value
+
+def call_alone(slope, function, t_n, y_n, h=0.5):
+    """Call one slope only, with a dummy previous slope, to test its own checks."""
     if slope is rk4.k1:
         return slope(function, t_n, y_n)
-    return slope(function, t_n, y_n, h)
+    return slope(function, t_n, y_n, 1, h)
+
+def f_cubic(t, y):
+    """dy/dt = t^3."""
+    return t**3
+
+def rk4_step(function, t_n, y_n, h):
+    """Call yn1 with the arguments in the usual order."""
+    return rk4.yn1(y_n, h, function, t_n)
 
 all_slopes = [rk4.k1, rk4.k2, rk4.k3, rk4.k4]
 slopes_with_step = [rk4.k2, rk4.k3, rk4.k4]
@@ -103,7 +118,7 @@ def test_slopesarrayshape(slope):
 def test_slopesnotfunction(slope, function):
     """Test the condition on the function."""
     with pytest.raises(TypeError, match="not a function"):
-        call_slope(slope, function, 0, 1)
+        call_alone(slope, function, 0, 1)
 
 @pytest.mark.parametrize("slope", all_slopes)
 @pytest.mark.parametrize(("t_n", "y_n"), [
@@ -118,7 +133,7 @@ def test_slopesnotfunction(slope, function):
 def test_slopesargumentstype(slope, t_n, y_n):
     """Test the type condition on t_n and y_n."""
     with pytest.raises(TypeError, match="invalid type"):
-        call_slope(slope, f_sum, t_n, y_n)
+        call_alone(slope, f_sum, t_n, y_n)
 
 @pytest.mark.parametrize("slope", all_slopes)
 @pytest.mark.parametrize("function", [
@@ -129,18 +144,107 @@ def test_slopesargumentstype(slope, t_n, y_n):
 def test_slopesparameters(slope, function):
     """Test that the function needs exactly two parameters."""
     with pytest.raises(AttributeError, match="two parameters"):
-        call_slope(slope, function, 0, 1)
+        call_alone(slope, function, 0, 1)
 
 @pytest.mark.parametrize("slope", slopes_with_step)
 @pytest.mark.parametrize("h", ["0.5", None, [0.5]])
 def test_slopessteptype(slope, h):
     """Test the type condition on the step."""
     with pytest.raises(TypeError, match="step is not of right type"):
-        slope(f_sum, 0, 1, h)
+        call_alone(slope, f_sum, 0, 1, h)
 
 @pytest.mark.parametrize("slope", slopes_with_step)
 @pytest.mark.parametrize("h", [0, 0.0, -1, -0.5, np.float64(-2)])
 def test_slopesstepvalue(slope, h):
     """Test that the step must be strictly positive."""
     with pytest.raises(ValueError, match="strictly positive"):
-        slope(f_sum, 0, 1, h)
+        call_alone(slope, f_sum, 0, 1, h)
+
+@pytest.mark.parametrize(("slope", "expected"), [
+    (rk4.k2, 3.75),
+    (rk4.k3, 3.75),
+    (rk4.k4, 6.5),
+])
+def test_slopesgivenslope(slope, expected):
+    """Test that each slope uses the previous slope given as argument."""
+    assert slope(f_sum, 0, 1, 10, 0.5) == pytest.approx(expected)
+
+# =========================
+#          Y_{n+1}
+# =========================
+
+@pytest.mark.parametrize(("function", "t_n", "y_n", "h", "expected"), [
+    (f_constant, 0, 1, 0.5, 2.5),
+    (f_time, 1, 0, 2, 4),
+    (f_exponential, 0, 1, 1, 65 / 24),
+    (f_decay, 0, 1, 0.5, 0.375),
+    (f_sum, 0, 1, 0.5, 1.796875),
+    (f_sum, -1.5, -2, 1, -2 - 31.625 / 6),
+    (f_product, 1, 2, 0.2, 2 + 0.2 / 6 * 14.764288),
+    (f_exponential, 0, 0, 1, 0),
+])
+def test_yn1result(function, t_n, y_n, h, expected):
+    """Test the value of y at step n+1."""
+    assert rk4_step(function, t_n, y_n, h) == pytest.approx(expected)
+
+@pytest.mark.parametrize(("function", "y_n", "h", "expected"), [
+    (f_exponential, np.array([1, 2]), 1, [65 / 24, 65 / 12]),
+    (f_sum, np.array([1.0, -2.0]), 0.5, [1.796875, -2 - 13.78125 / 12]),
+    (f_oscillator, np.array([1.0, 0.0]), 0.5, [1 - 1.46875 / 12, -5.75 / 12]),
+])
+def test_yn1arrayresult(function, y_n, h, expected):
+    """Test the value of y at step n+1 when y_n is an array."""
+    assert rk4_step(function, 0, y_n, h) == pytest.approx(np.array(expected))
+
+def test_yn1arrayshape():
+    """Test that the new state has the shape of y_n and y_n is not modified."""
+    state = np.arange(13, dtype=float)
+    result = rk4_step(f_decay, 0, state, 0.1)
+    assert result.shape == state.shape
+    assert np.array_equal(state, np.arange(13, dtype=float))
+
+@pytest.mark.parametrize(("t_n", "y_n", "h"), [
+    (0, 0, 1),
+    (1, 2, 0.5),
+    (-2, 1, 3),
+])
+def test_yn1exactcubic(t_n, y_n, h):
+    """Test that RK4 is exact when dy/dt is a polynomial in t of degree 3."""
+    expected = y_n + ((t_n + h)**4 - t_n**4) / 4
+    assert rk4_step(f_cubic, t_n, y_n, h) == pytest.approx(expected)
+
+def test_yn1evaluations():
+    """Test that one step evaluates the function exactly four times."""
+    times = []
+
+    def f_counted(t, y):
+        times.append(t)
+        return y
+
+    rk4_step(f_counted, 0, 1, 0.5)
+    assert times == [0, 0.25, 0.25, 0.5]
+
+def test_yn1order():
+    """Test the fourth order: halving the step divides the error by about 16."""
+    errors = []
+    for number_of_steps in (20, 40):
+        h = 1 / number_of_steps
+        y = 1
+        for step in range(number_of_steps):
+            y = rk4_step(f_sum, step * h, y, h)
+        errors.append(abs(y - (2 * np.e - 2)))      # Exact: y(t) = 2e^t - t - 1
+    assert errors[0] / errors[1] == pytest.approx(16, rel=0.1)
+
+@pytest.mark.parametrize(("function", "t_n", "y_n", "h", "error", "message"), [
+    ("test", 0, 1, 0.5, TypeError, "not a function"),
+    (f_sum, "0", 1, 0.5, TypeError, "invalid type"),
+    (f_sum, 0, [1, 2], 0.5, TypeError, "invalid type"),
+    (lambda t: t, 0, 1, 0.5, AttributeError, "two parameters"),
+    (f_sum, 0, 1, "0.5", TypeError, "step is not of right type"),
+    (f_sum, 0, 1, 0, ValueError, "strictly positive"),
+    (f_sum, 0, 1, -0.5, ValueError, "strictly positive"),
+])
+def test_yn1errors(function, t_n, y_n, h, error, message):
+    """Test that the checks made by the slopes also protect yn1."""
+    with pytest.raises(error, match=message):
+        rk4_step(function, t_n, y_n, h)
