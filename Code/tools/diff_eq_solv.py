@@ -139,3 +139,38 @@ def yn1(
     k_4 = k4(f, t_n, y_n, k_3, h)
 
     return y_n + h/6 * (k_1 + 2*k_2 + 2*k_3 + k_4)
+
+def solver(
+    n: int,
+    y_n: int | float | np.number | np.ndarray,
+    h:  int | float | np.number,
+    f : Callable,
+    t_n: int | float | np.number,
+    ):
+    """Solve differential equations with the RK4 method.
+
+    Made for Cauchy's problem:
+    f(t, y) = y', y(t0) = y0
+
+    n is the number of point at which to evaluate the solution,
+    and h is the step, so for 6 points with a step of 0.2 the solution
+    will be evaluated at [0, 0.2, 0.4, 0.6, 0.8, 1].
+    """
+    results = [y_n]
+
+    # Checking n
+    if not isinstance(n, int) or isinstance(n, bool):
+        raise TypeError("n must be an integer")
+    if n < 1 :
+        raise ValueError("n must be greater or equal to 1")
+
+    # Solving for each step
+    for _index in range(n):
+        y_n1 = yn1(y_n, h, f, t_n)
+        results.append(y_n1)
+
+        # Updating parameters
+        y_n = y_n1
+        t_n = t_n + h
+
+    return results

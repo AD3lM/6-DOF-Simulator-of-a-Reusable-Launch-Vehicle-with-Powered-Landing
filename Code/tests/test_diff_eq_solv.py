@@ -63,6 +63,14 @@ def rk4_step(function, t_n, y_n, h):
     """Call yn1 with the arguments in the usual order."""
     return rk4.yn1(y_n, h, function, t_n)
 
+def f_cauchy(t, y):
+    """dy/dt = y - t^2 + 1, with y(0) = 0.5."""
+    return y - t**2 + 1
+
+def exact_cauchy(t):
+    """Exact solution of f_cauchy."""
+    return (t + 1)**2 - 0.5 * np.exp(t)
+
 all_slopes = [rk4.k1, rk4.k2, rk4.k3, rk4.k4]
 slopes_with_step = [rk4.k2, rk4.k3, rk4.k4]
 
@@ -248,3 +256,74 @@ def test_yn1errors(function, t_n, y_n, h, error, message):
     """Test that the checks made by the slopes also protect yn1."""
     with pytest.raises(error, match=message):
         rk4_step(function, t_n, y_n, h)
+
+# =========================
+#          SOLVER
+# =========================
+
+@pytest.mark.parametrize(("n", "y_n", "h", "function", "t_n", "expected"), [
+    (4, 1, 0.5, f_constant, 0, [1, 2.5, 4, 5.5, 7]),
+    (3, 0, 2, f_time, 1, [0, 4, 12, 24]),           # t must move at each step
+    (3, 1, 1, f_exponential, 0, [1, 65 / 24, (65 / 24)**2, (65 / 24)**3]),
+    (1, 1, 0.5, f_sum, 0, [1, 1.796875]),
+])
+def test_solverresult(n, y_n, h, function, t_n, expected):
+    """Test all the values returned by the solver."""
+    assert rk4.solver(n, y_n, h, function, t_n) == pytest.approx(expected)
+
+def test_solverreference():
+    """Test against the RK4 table of Burden & Faires and the exact solution."""
+    results = rk4.solver(5, 0.5, 0.2, f_cauchy, 0)
+    reference = [0.5, 0.8292933, 1.2140762, 1.6489220, 2.1272027, 2.6408227]
+    exact = [exact_cauchy(0.2 * index) for index in range(6)]
+    assert results == pytest.approx(reference, abs=1e-7)
+    assert results == pytest.approx(exact, abs=1e-4)
+
+def test_solverarray():
+    """Test one period of the oscillator against x = cos(t), v = -sin(t)."""
+    state = np.array([1.0, 0.0])
+    h = 2 * np.pi / 100
+    results = rk4.solver(100, state, h, f_oscillator, 0)
+    times = h * np.arange(101)
+    exact = np.column_stack((np.cos(times), -np.sin(times)))
+    assert len(results) == 101
+    assert np.stack(results) == pytest.approx(exact, abs=1e-5)
+    assert np.array_equal(state, [1.0, 0.0])        # y_n is not modified
+
+@pytest.mark.parametrize(("function", "y_0", "exact"), [
+    (f_exponential, 1, np.exp),
+    (f_cauchy, 0.5, exact_cauchy),
+])
+def test_solverlocalerror(function, y_0, exact):
+    """Test that the error of one step is in h^5: halving h divides it by 32."""
+    errors = []
+    for h in (0.1, 0.05):
+        result = rk4.solver(1, y_0, h, function, 0)[-1]
+        errors.append(abs(result - exact(h)))
+    assert errors[0] / errors[1] == pytest.approx(32, rel=0.1)
+
+@pytest.mark.parametrize("n", ["5", 2.5, 5.0, None, True])
+def test_solverntype(n):
+    """Test that n must be an integer."""
+    with pytest.raises(TypeError, match="n must be an integer"):
+        rk4.solver(n, 1, 0.5, f_sum, 0)
+
+@pytest.mark.parametrize("n", [0, -1, -3])
+def test_solvernvalue(n):
+    """Test that n must be at least 1."""
+    with pytest.raises(ValueError, match="n must be greater or equal to 1"):
+        rk4.solver(n, 1, 0.5, f_sum, 0)
+
+@pytest.mark.parametrize(("y_n", "h", "function", "t_n", "error", "message"), [
+    (1, 0.5, "test", 0, TypeError, "not a function"),
+    (1, 0.5, f_sum, "0", TypeError, "invalid type"),
+    ([1, 2], 0.5, f_sum, 0, TypeError, "invalid type"),
+    (1, 0.5, lambda t: t, 0, AttributeError, "two parameters"),
+    (1, "0.5", f_sum, 0, TypeError, "step is not of right type"),
+    (1, 0, f_sum, 0, ValueError, "strictly positive"),
+    (1, -0.5, f_sum, 0, ValueError, "strictly positive"),
+])
+def test_solvererrors(y_n, h, function, t_n, error, message):
+    """Test that the checks of the underlying functions also protect the solver."""
+    with pytest.raises(error, match=message):
+        rk4.solver(3, y_n, h, function, t_n)
