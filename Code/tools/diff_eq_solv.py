@@ -74,6 +74,7 @@ def k2(
     function: Callable,
     t_n: int | float | np.number,
     y_n: int | float | np.number | np.ndarray,
+    k1: int | float | np.number | np.ndarray,
     h:  int | float | np.number,
     ) -> int | float | np.number | np.ndarray:
     """k2 slope of the RK4 method.
@@ -84,12 +85,13 @@ def k2(
     # Checkings
     _check_slopes(function, t_n, y_n)
     _check_step(h)
-    return function(t_n + h/2, y_n + (h/2) * k1(function, t_n, y_n))
+    return function(t_n + h/2, y_n + (h/2) * k1)
 
 def k3(
     function: Callable,
     t_n: int | float | np.number,
     y_n: int | float | np.number | np.ndarray,
+    k2: int | float | np.number | np.ndarray,
     h:  int | float | np.number,
     ) -> int | float | np.number | np.ndarray:
     """k3 slope of the RK4 method.
@@ -100,12 +102,13 @@ def k3(
     # Checkings
     _check_slopes(function, t_n, y_n)
     _check_step(h)
-    return function(t_n + h/2, y_n + (h/2) * k2(function, t_n, y_n, h))
+    return function(t_n + h/2, y_n + (h/2) * k2)
 
 def k4(
     function: Callable,
     t_n: int | float | np.number,
     y_n: int | float | np.number | np.ndarray,
+    k3: int | float | np.number | np.ndarray,
     h:  int | float | np.number,
     ) -> int | float | np.number | np.ndarray:
     """k4 slope of the RK4 method.
@@ -116,4 +119,23 @@ def k4(
     # Checkings
     _check_slopes(function, t_n, y_n)
     _check_step(h)
-    return function(t_n + h, y_n + h * k3(function, t_n, y_n, h))
+    return function(t_n + h, y_n + h * k3)
+
+def yn1(
+    y_n: int | float | np.number | np.ndarray,
+    h:  int | float | np.number,
+    f : Callable,
+    t_n: int | float | np.number,
+    ) -> int | float | np.number | np.ndarray:
+    """Compute y at step n+1.
+
+    The RK4 method gives us:
+    y_{n+1} = y_n + h/6 * (k1 + 2*k2 + 2*k3 + k4)
+    """
+    # Slopes
+    k_1 = k1(f, t_n, y_n)
+    k_2 = k2(f, t_n, y_n, k_1, h)
+    k_3 = k3(f, t_n, y_n, k_2, h)
+    k_4 = k4(f, t_n, y_n, k_3, h)
+
+    return y_n + h/6 * (k_1 + 2*k_2 + 2*k_3 + k_4)
