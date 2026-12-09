@@ -111,6 +111,8 @@ Numbers in square brackets refer to the entries of the [References](#references)
 
 ## Hypothesis
 
+### 6-DOF
+
 For the simulation of the re-entry vehicle with 6 degrees of freedom, I need to define a few assumptions that will be used throughout the project.
 
 - I am assuming that the Earth is ellipsoidal, rotating, and slightly flattened at the poles. More specifically, this corresponds to the WGS-84 Earth model used for the simulation. All information is listed in reference [9].
@@ -122,6 +124,15 @@ For the simulation of the re-entry vehicle with 6 degrees of freedom, I need to 
 >
 > The project also uses the convention $ji = k$ (hence $ij = -k$), i.e. the JPL convention:
 > $$i^2 = j^2 = k^2 = -ijk = -1 , \qquad ij = -k, \quad jk = -i, \quad ki = -j, \qquad ji = k, \quad kj = i, \quad ik = j$$
+
+### 3-DOF
+
+To understand, I first started to implement a 3-DOF simulation with its own hypothesis.
+
+- It assume a flat earth model.
+- The initial condition (position and velocity) are given.
+- It use a NED referential.
+- It takes the gravitation constant and equal to $g_0 = 9{,}80665\ \mathrm{m/s^2}$.
 
 ## References
 
