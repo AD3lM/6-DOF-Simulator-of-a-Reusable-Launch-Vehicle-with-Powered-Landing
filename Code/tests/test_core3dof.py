@@ -45,14 +45,14 @@ VALID_CASES = [
 #    NEWTONIAN EQUATIONS
 # =========================
 
-@pytest.mark.parametrize("state, forces, g, m, expected", VALID_CASES)
+@pytest.mark.parametrize(("state", "forces", "g", "m", "expected"), VALID_CASES)
 def test_newtonian_equations_values(state, forces, g, m, expected):
     """The derivative matches the hand-computed one."""
     result = core.newtonian_equations(0.0, np.array(state, dtype=float),
                                       forces, g, m)
     assert result == pytest.approx(expected)
 
-@pytest.mark.parametrize("state, forces, g, m, expected", VALID_CASES)
+@pytest.mark.parametrize(("state", "forces", "g", "m", "expected"), VALID_CASES)
 def test_newtonian_equations_output_format(state, forces, g, m, expected):
     """The output is a float ndarray of 6 components (what RK4 needs)."""
     result = core.newtonian_equations(0.0, np.array(state, dtype=float),
@@ -61,7 +61,7 @@ def test_newtonian_equations_output_format(state, forces, g, m, expected):
     assert result.shape == (6,)
     assert result.dtype == np.float64
 
-@pytest.mark.parametrize("state, forces, g, m, expected", VALID_CASES)
+@pytest.mark.parametrize(("state", "forces", "g", "m", "expected"), VALID_CASES)
 def test_newtonian_equations_input_untouched(state, forces, g, m, expected):
     """The state and the forces given are not modified."""
     y = np.array(state, dtype=float)

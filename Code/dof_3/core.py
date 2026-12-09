@@ -3,7 +3,7 @@
 
 Author: Adrien Delmas
 Date: 09/12/2026
-Description: Implements the equations handling the core dynamic of the 
+Description: Implements the equations handling the core dynamic of the
              3-DOF simulation. All of the hypothesis made are resumed in
              the FRAMING.md document.
 """
@@ -11,14 +11,15 @@ Description: Implements the equations handling the core dynamic of the
 # Library
 import numpy as np
 
-import tools.diff_eq_solv as rk4
 
 def newtonian_equations(
-        t: int | float | np.number, 
-        y: np.ndarray, 
+        t: int | float | np.number,
+        y: np.ndarray,
         forces: list, g: float, m: int | float | np.number
         ) -> np.ndarray:
-    """y = [x, y, z, u, v, w].
+    """Equations coming from Newton's second law.
+
+    Y = [x, y, z, u, v, w].
     dx/dt = u, dy*/dt = v, dz/dt = w,
     du/dt = fN/m, dv/dt = fE/m, dw/dt = fD/m + g.
     """
@@ -36,7 +37,7 @@ def newtonian_equations(
 def giveaname(
     s0: list, v0: list,
     step: int,
-    forces: list, g: float | np.number, 
+    forces: list, g: float | np.number,
     m: float | int | np.number
     ):
     """"""
@@ -44,7 +45,7 @@ def giveaname(
 
     h = -s0[2]
 
-    # TODO: include the checkings here before looping, one time 
+    # TODO: include the checkings here before looping, one time
 
     # Initial conditions
     u_0 = v0[0]
