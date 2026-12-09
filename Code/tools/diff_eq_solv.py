@@ -146,7 +146,7 @@ def solver(
     h:  int | float | np.number,
     f : Callable,
     t_n: int | float | np.number,
-    ):
+    ) -> int | float | np.number | np.ndarray:
     """Solve differential equations with the RK4 method.
 
     Made for Cauchy's problem:
