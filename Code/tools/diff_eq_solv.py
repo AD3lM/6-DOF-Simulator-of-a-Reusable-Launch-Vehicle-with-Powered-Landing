@@ -16,7 +16,7 @@ from collections.abc import Callable
 import numpy as np
 
 # =================================
-#         PRIVATE FUNCTIONS
+#         CHECKING FUNCTIONS
 # =================================
 
 def _check_slopes(
@@ -56,7 +56,7 @@ def _check_step(h: int | float | np.number) -> None:
 #           K4 FUNCTIONS
 # =================================
 
-def k1(
+def _k1(
     function: Callable,
     t_n: int | float | np.number,
     y_n: int | float | np.number | np.ndarray
@@ -70,7 +70,7 @@ def k1(
     _check_slopes(function, t_n, y_n)
     return function(t_n, y_n)
 
-def k2(
+def _k2(
     function: Callable,
     t_n: int | float | np.number,
     y_n: int | float | np.number | np.ndarray,
@@ -87,7 +87,7 @@ def k2(
     _check_step(h)
     return function(t_n + h/2, y_n + (h/2) * k1)
 
-def k3(
+def _k3(
     function: Callable,
     t_n: int | float | np.number,
     y_n: int | float | np.number | np.ndarray,
@@ -104,7 +104,7 @@ def k3(
     _check_step(h)
     return function(t_n + h/2, y_n + (h/2) * k2)
 
-def k4(
+def _k4(
     function: Callable,
     t_n: int | float | np.number,
     y_n: int | float | np.number | np.ndarray,
@@ -121,7 +121,7 @@ def k4(
     _check_step(h)
     return function(t_n + h, y_n + h * k3)
 
-def yn1(
+def _yn1(
     y_n: int | float | np.number | np.ndarray,
     h:  int | float | np.number,
     f : Callable,
@@ -133,10 +133,10 @@ def yn1(
     y_{n+1} = y_n + h/6 * (k1 + 2*k2 + 2*k3 + k4)
     """
     # Slopes
-    k_1 = k1(f, t_n, y_n)
-    k_2 = k2(f, t_n, y_n, k_1, h)
-    k_3 = k3(f, t_n, y_n, k_2, h)
-    k_4 = k4(f, t_n, y_n, k_3, h)
+    k_1 = _k1(f, t_n, y_n)
+    k_2 = _k2(f, t_n, y_n, k_1, h)
+    k_3 = _k3(f, t_n, y_n, k_2, h)
+    k_4 = _k4(f, t_n, y_n, k_3, h)
 
     return y_n + h/6 * (k_1 + 2*k_2 + 2*k_3 + k_4)
 
@@ -166,7 +166,7 @@ def solver(
 
     # Solving for each step
     for _index in range(n):
-        y_n1 = yn1(y_n, h, f, t_n)
+        y_n1 = _yn1(y_n, h, f, t_n)
         results.append(y_n1)
 
         # Updating parameters
