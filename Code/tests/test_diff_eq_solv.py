@@ -44,14 +44,14 @@ def f_oscillator(t, y):
 
 def call_slope(slope, function, t_n, y_n, h=0.5):
     """Compute any slope, chaining the previous ones from k1."""
-    value = rk4.k1(function, t_n, y_n)
+    value = rk4._k1(function, t_n, y_n)
     for next_slope in slopes_with_step[:all_slopes.index(slope)]:
         value = next_slope(function, t_n, y_n, value, h)
     return value
 
 def call_alone(slope, function, t_n, y_n, h=0.5):
     """Call one slope only, with a dummy previous slope, to test its own checks."""
-    if slope is rk4.k1:
+    if slope is rk4._k1:
         return slope(function, t_n, y_n)
     return slope(function, t_n, y_n, 1, h)
 
@@ -61,7 +61,7 @@ def f_cubic(t, y):
 
 def rk4_step(function, t_n, y_n, h):
     """Call yn1 with the arguments in the usual order."""
-    return rk4.yn1(y_n, h, function, t_n)
+    return rk4._yn1(y_n, h, function, t_n)
 
 def f_cauchy(t, y):
     """dy/dt = y - t^2 + 1, with y(0) = 0.5."""
@@ -71,8 +71,8 @@ def exact_cauchy(t):
     """Exact solution of f_cauchy."""
     return (t + 1)**2 - 0.5 * np.exp(t)
 
-all_slopes = [rk4.k1, rk4.k2, rk4.k3, rk4.k4]
-slopes_with_step = [rk4.k2, rk4.k3, rk4.k4]
+all_slopes = [rk4._k1, rk4._k2, rk4._k3, rk4._k4]
+slopes_with_step = [rk4._k2, rk4._k3, rk4._k4]
 
 # =========================
 #          SLOPES
@@ -169,9 +169,9 @@ def test_slopesstepvalue(slope, h):
         call_alone(slope, f_sum, 0, 1, h)
 
 @pytest.mark.parametrize(("slope", "expected"), [
-    (rk4.k2, 3.75),
-    (rk4.k3, 3.75),
-    (rk4.k4, 6.5),
+    (rk4._k2, 3.75),
+    (rk4._k3, 3.75),
+    (rk4._k4, 6.5),
 ])
 def test_slopesgivenslope(slope, expected):
     """Test that each slope uses the previous slope given as argument."""
