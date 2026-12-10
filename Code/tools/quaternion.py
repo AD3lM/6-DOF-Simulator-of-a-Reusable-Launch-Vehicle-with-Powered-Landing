@@ -13,7 +13,7 @@ Description: Quaternion operations. They are explicitly
 import numpy as np
 
 # =================================
-#         PRIVATE FUNCTIONS
+#         CHECKING FUNCTIONS
 # =================================
 
 def _check_quaternion(*quaternions: list) -> None:
