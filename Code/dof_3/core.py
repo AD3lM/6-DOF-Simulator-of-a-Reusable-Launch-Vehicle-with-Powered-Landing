@@ -13,50 +13,8 @@ from warnings import warn
 
 import numpy as np
 
+import tools.checking as check
 import tools.diff_eq_solv as rk4
-
-# =================================
-#         CHECKING FUNCTIONS
-# =================================
-
-def _checking_len_list(lists: list, length: int):
-    """Check the length of a list."""
-    for element_list in lists:
-        if len(element_list) != length:
-            raise ValueError(f"The list {element_list} is not of correct"
-                             f" length. Expected : {length}. "
-                             f"Received : {len(element_list)}")
-
-def _checking_shape_ndarray(ndarray: np.ndarray, tuple_shape: tuple):
-    """Check the shape of a ndarray."""
-    if np.shape(ndarray) != tuple_shape:
-        raise ValueError("The ndarray is not of correct shape."
-                         f" Expected : {tuple_shape}. "
-                         f"Received : {np.shape(ndarray)}")
-
-def _checking_type(elements: list, tuple_type: tuple):
-    """Check the type."""
-    for element in elements:
-        if bool not in tuple_type and isinstance(element, bool):
-            raise TypeError(f"The type is incorrect. "
-                            f"Expected : {tuple_type}. "
-                            f"Received : {type(element)}")
-        if not isinstance(element, tuple_type):
-            raise TypeError(f"The type is incorrect. "
-                            f"Expected : {tuple_type}. "
-                            f"Received : {type(element)}")
-
-def _checking_type_of_lists(lists: list, tuple_type: tuple):
-    """Check the type of elements of lists."""
-    for element in lists:
-        _checking_type(element, tuple_type)
-
-def _checking_strict_positivity(elements: list):
-    """Check the positivity of the element."""
-    for element in elements:
-        if element <= 0:
-            raise ValueError(f'The element : "{element}" should be'
-                             ' greater than zero')
 
 # =================================
 #           CORE FUNCTIONS
@@ -176,20 +134,20 @@ def core_dynamic(
 
     """
     # Checking the type of arguments
-    _checking_type([init_pos, init_vel, forces], (list,))
-    _checking_type([init_time, g0, mass, time_max, step],
-                    (int, float, np.number))
+    check._checking_type([init_pos, init_vel, forces], (list,))
+    check._checking_type([init_time, g0, mass, time_max, step],
+                         (int, float, np.number))
 
     # Checking the length
-    _checking_len_list([init_pos, init_vel, forces], 3)
+    check._checking_len_list([init_pos, init_vel, forces], 3)
 
     # Checking the type of elements of list arguments
-    _checking_type_of_lists([init_pos, init_vel, forces],
-                            (int, float, np.number))
+    check._checking_type_of_lists([init_pos, init_vel, forces],
+                                  (int, float, np.number))
 
     # Checking the values
-    _checking_strict_positivity([mass, step,
-                                 time_max, -init_pos[2]])
+    check._checking_strict_positivity([mass, step,
+                                       time_max, -init_pos[2]])
     if g0 < 0:
         raise ValueError("Gravitation can't be negative")
     if init_time < 0:

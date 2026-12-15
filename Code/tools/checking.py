@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""Checking functions
+
+Author: Adrien Delmas
+Date: 15/12/2026
+Description: Functions used to tests all type of things inside the
+             modelisation to ensure there is no mathematical or logical
+             errors.
+"""
+
+# Library
+import inspect
+from collections.abc import Callable
+
+import numpy as np
+
+def _checking_len_list(lists: list, length: int):
+    """Check the length of a list."""
+    for element_list in lists:
+        if len(element_list) != length:
+            raise ValueError(f"The list {element_list} is not of correct"
+                             f" length. Expected : {length}. "
+                             f"Received : {len(element_list)}")
+
+def _checking_shape_ndarray(ndarray: np.ndarray, tuple_shape: tuple):
+    """Check the shape of a ndarray."""
+    if np.shape(ndarray) != tuple_shape:
+        raise ValueError("The ndarray is not of correct shape."
+                         f" Expected : {tuple_shape}. "
+                         f"Received : {np.shape(ndarray)}")
+
+def _checking_type(elements: list, tuple_type: tuple):
+    """Check the type."""
+    for element in elements:
+        if bool not in tuple_type and isinstance(element, bool):
+            raise TypeError(f"The type is incorrect. "
+                            f"Expected : {tuple_type}. "
+                            f"Received : {type(element)}")
+        if not isinstance(element, tuple_type):
+            raise TypeError(f"The type is incorrect. "
+                            f"Expected : {tuple_type}. "
+                            f"Received : {type(element)}")
+
+def _checking_type_of_lists(lists: list, tuple_type: tuple):
+    """Check the type of elements of lists."""
+    for element in lists:
+        _checking_type(element, tuple_type)
+
+def _checking_strict_positivity(elements: list):
+    """Check the positivity of the element."""
+    for element in elements:
+        if element <= 0:
+            raise ValueError(f'The element : "{element}" should be'
+                             ' greater than zero')
+
+def _check_quaternion(*quaternions: list) -> None:
+    """Check the length and the values of one or more quaternions."""
+    valid_type = (int, float, np.number)
+
+    # Checking the length
+    if any(len(quaternion) != 4 for quaternion in quaternions):
+        raise ValueError("The quaternions aren't defined properly, "
+                         "one or more term are missing")
+
+    # Checking the values of the quaternions
+    if not all(isinstance(x, valid_type) and not isinstance(x, bool)
+               for quaternion in quaternions for x in quaternion):
+        raise TypeError("This is not the correct type for a value of a quaternion")
+
+def _check_slopes(
+    function: Callable,
+    t_n: int | float | np.number,
+    y_n: int | float | np.number | np.ndarray
+    ) -> None:
+    """Cheking Type and Attribute errors for slopes of the K4 method."""
+    valid_types_tn = (int, float, np.number)
+    valid_types_yn = (int, float, np.number, np.ndarray)
+
+    # Checking if this is a function
+    if not callable(function):
+        raise TypeError("This is not a function")
+
+    # Checking if this is the right arguments type
+    if not isinstance(t_n, valid_types_tn) \
+    or not isinstance(y_n, valid_types_yn):
+        raise TypeError("Arguments y_n and/or t_n are of invalid type")
+
+    # Checking if the function needs exactly two arguments
+    if len(inspect.signature(function).parameters) != 2:
+        raise AttributeError("The function doesn't need exactly"
+                                " two parameters")
+
+def _check_step(h: int | float | np.number) -> None:
+    """Check that step is strictly positive and of the right type."""
+    # Checking type
+    if not isinstance(h, (int, float, np.number)):
+        raise TypeError("The step is not of right type")
+
+    # Checking positivity
+    if h <= 0:
+        raise ValueError("The step must be strictly positive")
