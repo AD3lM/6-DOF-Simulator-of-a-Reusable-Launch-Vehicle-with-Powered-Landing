@@ -41,19 +41,19 @@ F_H2  = 0.0000005   # dimensionless
 g_o = 9.80665 # m/s²
 g_o_prime = 9.80665 # m²/(s²*m)
 geopotential_heights = {
-    0: -6.5,      # H0 (km), LM0 (K/km)
-    11: 0.0,      # H1 (km), LM1 (K/km)
-    20: 1.0,      # H2 (km), LM2 (K/km)
-    32: 2.8,      # H3 (km), LM3 (K/km)
-    47: 0.0,      # H4 (km), LM4 (K/km)
-    51: -2.8,     # H5 (km), LM5 (K/km)
-    71: -2.0,     # H6 (km), LM6 (K/km)
-    84.8520: None # H7 (km)
+    0: -0.0065,     # H0 (m), LM0 (K/m)
+    11000: 0.0,     # H1 (m), LM1 (K/m)
+    20000: 0.0010,  # H2 (m), LM2 (K/m)
+    32000: 0.0028,  # H3 (m), LM3 (K/m)
+    47000: 0.0000,  # H4 (m), LM4 (K/m)
+    51000: -0.0028, # H5 (m), LM5 (K/m)
+    71000: -0.0020, # H6 (m), LM6 (K/m)
+    84852: None     # H7 (m)
 }
 Po = 1.013250e5 # N/m²
-ro = 6356.766 # km
+ro = 6356766 # m
 To = 288.15 # K
-S = 110 # K, Sutherland constant
-beta = 1.458e6 # kg/(s*m*K^0.5), dynamic viscosity constant
+S = 110.4 # K, Sutherland constant
+beta = 1.458E-6 # kg/(s*m*K^0.5), dynamic viscosity constant
 gamma = 1.400 # dimensionless, ratio of specific heat of air
 sigma = 3.65E-10 # m, mean effective collision diameter of molecules
