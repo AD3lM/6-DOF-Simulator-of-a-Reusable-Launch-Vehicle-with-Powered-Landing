@@ -112,13 +112,13 @@ def _linear_interpolation(
         time_results        : Time associated with each state vector.
 
     Returns:
-        The two arrays with their last element replaced by the
-        interpolation.
+        The two copies of the arrays with their last element 
+        replaced by the interpolation.
 
     """
     # Copies
-    state_vector_results_copy = state_vector_results
-    time_results_copy = time_results
+    state_vector_results_copy = np.copy(state_vector_results)
+    time_results_copy = np.copy(time_results)
 
     # Slope of the line used to interpolate
     eta = (0 - state_vector_results_copy[-1][2]) / \
@@ -134,7 +134,7 @@ def _linear_interpolation(
                      * eta + time_results_copy[-1]
     time_results_copy[-1] = time_results_0
 
-    return state_vector_results_copy, time_results
+    return state_vector_results_copy, time_results_copy
 
 def core_dynamic(
     init_pos: list, init_vel: list, init_time: int | float | np.number,
