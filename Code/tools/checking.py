@@ -47,7 +47,7 @@ def check_type_of_lists(lists: list, tuple_type: tuple):
         check_type(element, tuple_type)
 
 def check_strict_positivity(elements: list):
-    """Check the positivity of the element."""
+    """Check the strict positivity of the element."""
     for element in elements:
         if element <= 0:
             raise ValueError(f'The element : "{element}" should be'
@@ -99,3 +99,14 @@ def check_step(h: int | float | np.number) -> None:
     # Checking positivity
     if h <= 0:
         raise ValueError("The step must be strictly positive")
+
+def check_interval(elements: list, intervals: list) -> None:
+    """Check if the element is within its interval."""
+    for index in range(len(elements)):
+        element = elements[index]
+        interval = intervals[index]
+        if element < interval[0] or element > interval[1] \
+        or np.isnan(element):
+            raise ValueError("The element value is out of its interval"
+                             f" : {element} not in [{interval[0]}; "
+                             f"{interval[1]}]. If not, then it is a nan")
