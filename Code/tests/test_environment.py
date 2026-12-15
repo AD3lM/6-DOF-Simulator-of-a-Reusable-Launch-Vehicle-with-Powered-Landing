@@ -3,7 +3,7 @@
 
 Author: Adrien Delmas
 Date: 15/12/2026
-Description: Testing all of the functions for the environment 
+Description: Testing all of the functions for the environment
              modelisation.
 """
 
@@ -12,7 +12,6 @@ import numpy as np
 import pytest
 
 import dof_3.environment as env
-
 
 # --- Set of examples for testing ---
 
@@ -165,7 +164,7 @@ def test_both_none_raises():
         env.altitude_conversion(Z=None, H=None)
 
 
-@pytest.mark.parametrize("z, h", [(1000.0, 1000.0), (0, 0), (5.0, 7)])
+@pytest.mark.parametrize(("z", "h"), [(1000.0, 1000.0), (0, 0), (5.0, 7)])
 def test_both_numbers_raises(z, h):
     """Both altitudes given: the direction is undefined."""
     with pytest.raises(ValueError, match="both"):
@@ -220,14 +219,14 @@ NAN_VALUES = [float("nan"), np.nan, np.float32("nan"), np.float64("nan")]
 @pytest.mark.parametrize("nan", NAN_VALUES)
 def test_nan_geometric_raises(nan):
     """A nan geometric height is refused."""
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="nan"):
         env.altitude_conversion(Z=nan, H=None)
 
 
 @pytest.mark.parametrize("nan", NAN_VALUES)
 def test_nan_geopotential_raises(nan):
     """A nan geopotential altitude is refused."""
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="nan"):
         env.altitude_conversion(Z=None, H=nan)
 
 

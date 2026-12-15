@@ -3,7 +3,7 @@
 
 Author: Adrien Delmas
 Date: 15/12/2026
-Description: The constants here are for the different models and 
+Description: The constants here are for the different models and
              therefore, one constant can have different values for
              different models.
 """

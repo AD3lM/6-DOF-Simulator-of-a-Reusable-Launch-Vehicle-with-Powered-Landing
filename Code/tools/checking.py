@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checking functions
+"""Checking functions.
 
 Author: Adrien Delmas
 Date: 15/12/2026
@@ -13,6 +13,7 @@ import inspect
 from collections.abc import Callable
 
 import numpy as np
+
 
 def check_len_list(lists: list, length: int):
     """Check the length of a list."""
