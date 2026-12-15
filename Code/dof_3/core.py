@@ -112,7 +112,7 @@ def _linear_interpolation(
         time_results        : Time associated with each state vector.
 
     Returns:
-        The two copies of the arrays with their last element 
+        The two copies of the arrays with their last element
         replaced by the interpolation.
 
     """
