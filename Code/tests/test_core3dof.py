@@ -326,6 +326,26 @@ def test_core_dynamic_convergence_with_the_step():
     error_fine = abs(run_core(step=0.01)[1][-1] - t_exact)
     assert error_fine < error_coarse / 50
 
+@pytest.mark.parametrize(("forces", "g0"), [
+    ([0, 0, 0], G0),             # gravity only
+    ([0, 0, 0], 0),              # nothing at all: kinetic energy constant
+    ([4, -3, -10], G0),          # constant force on top of gravity
+    ([4, -3, 10], 0),            # constant force alone
+], ids=str)
+def test_core_dynamic_energy_conservation(forces, g0):
+    """Energy is conserved for a constant acceleration a = f/m + g.
+
+    The specific energy E = |v|^2 / 2 - a . r (r = position, a = total
+    acceleration vector, down axis included) does not change. The last
+    point is left out: it is interpolated, not integrated.
+    """
+    states, _ = run_core(init_pos=[0, 0, -500], init_vel=[20, -10, 5],
+                         forces=forces, g0=g0, step=0.05)
+    acceleration = np.array(forces) / M + np.array([0, 0, g0])
+    energy = (0.5 * np.sum(states[:-1, 3:]**2, axis=1)
+              - states[:-1, :3] @ acceleration)
+    assert energy == pytest.approx(energy[0], abs=1e-6)
+
 def test_core_dynamic_no_warning_when_landing():
     """A normal landing does not raise any warning."""
     with warnings.catch_warnings():
