@@ -28,7 +28,7 @@ def quat_add(quaternion1: list, quaternion2: list) -> list:
         raise TypeError("This is not the correct type for a quaternion")
 
     # Checking the length and the values
-    check._check_quaternion(quaternion1, quaternion2)
+    check.check_quaternion(quaternion1, quaternion2)
 
     for index in range (len(quaternion1)):
         result[index] = quaternion1[index] + quaternion2[index]
@@ -56,9 +56,9 @@ def quat_mult(
 
     # Checking the length and the values of each quaternion
     if isinstance(element1, list):
-        check._check_quaternion(element1)
+        check.check_quaternion(element1)
     if isinstance(element2, list):
-        check._check_quaternion(element2)
+        check.check_quaternion(element2)
 
     # If we have only one scalar
     if isinstance(element1, valid_type):
@@ -99,7 +99,7 @@ def quat_conj(quaternion: list) -> list:
         raise TypeError("This is not the correct type for a quaternion")
 
     # Checking the length and the values
-    check._check_quaternion(quaternion)
+    check.check_quaternion(quaternion)
 
     for index in range(3):
         result[index] = quaternion[index] * -1  # -Im(quaternion)
@@ -114,7 +114,7 @@ def quat_norm(quaternion: list) -> int | float | np.number:
         raise TypeError("This is not the correct type for a quaternion")
 
     # Checking the length and the values
-    check._check_quaternion(quaternion)
+    check.check_quaternion(quaternion)
 
     return np.sqrt(
         quaternion[0]**2
@@ -130,7 +130,7 @@ def quat_inv(quaternion: list) -> list:
         raise TypeError("This is not the correct type for a quaternion")
 
     # Checking the length and the values
-    check._check_quaternion(quaternion)
+    check.check_quaternion(quaternion)
 
     # Checking if the quaternion is zero
     if quaternion == [0, 0, 0, 0]:

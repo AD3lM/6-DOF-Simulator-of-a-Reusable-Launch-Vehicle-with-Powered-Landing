@@ -134,19 +134,19 @@ def core_dynamic(
 
     """
     # Checking the type of arguments
-    check._checking_type([init_pos, init_vel, forces], (list,))
-    check._checking_type([init_time, g0, mass, time_max, step],
+    check.check_type([init_pos, init_vel, forces], (list,))
+    check.check_type([init_time, g0, mass, time_max, step],
                          (int, float, np.number))
 
     # Checking the length
-    check._checking_len_list([init_pos, init_vel, forces], 3)
+    check.check_len_list([init_pos, init_vel, forces], 3)
 
     # Checking the type of elements of list arguments
-    check._checking_type_of_lists([init_pos, init_vel, forces],
+    check.check_type_of_lists([init_pos, init_vel, forces],
                                   (int, float, np.number))
 
     # Checking the values
-    check._checking_strict_positivity([mass, step,
+    check.check_strict_positivity([mass, step,
                                        time_max, -init_pos[2]])
     if g0 < 0:
         raise ValueError("Gravitation can't be negative")

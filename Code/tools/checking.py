@@ -14,7 +14,7 @@ from collections.abc import Callable
 
 import numpy as np
 
-def _checking_len_list(lists: list, length: int):
+def check_len_list(lists: list, length: int):
     """Check the length of a list."""
     for element_list in lists:
         if len(element_list) != length:
@@ -22,14 +22,14 @@ def _checking_len_list(lists: list, length: int):
                              f" length. Expected : {length}. "
                              f"Received : {len(element_list)}")
 
-def _checking_shape_ndarray(ndarray: np.ndarray, tuple_shape: tuple):
+def check_shape_ndarray(ndarray: np.ndarray, tuple_shape: tuple):
     """Check the shape of a ndarray."""
     if np.shape(ndarray) != tuple_shape:
         raise ValueError("The ndarray is not of correct shape."
                          f" Expected : {tuple_shape}. "
                          f"Received : {np.shape(ndarray)}")
 
-def _checking_type(elements: list, tuple_type: tuple):
+def check_type(elements: list, tuple_type: tuple):
     """Check the type."""
     for element in elements:
         if bool not in tuple_type and isinstance(element, bool):
@@ -41,19 +41,19 @@ def _checking_type(elements: list, tuple_type: tuple):
                             f"Expected : {tuple_type}. "
                             f"Received : {type(element)}")
 
-def _checking_type_of_lists(lists: list, tuple_type: tuple):
+def check_type_of_lists(lists: list, tuple_type: tuple):
     """Check the type of elements of lists."""
     for element in lists:
-        _checking_type(element, tuple_type)
+        check_type(element, tuple_type)
 
-def _checking_strict_positivity(elements: list):
+def check_strict_positivity(elements: list):
     """Check the positivity of the element."""
     for element in elements:
         if element <= 0:
             raise ValueError(f'The element : "{element}" should be'
                              ' greater than zero')
 
-def _check_quaternion(*quaternions: list) -> None:
+def check_quaternion(*quaternions: list) -> None:
     """Check the length and the values of one or more quaternions."""
     valid_type = (int, float, np.number)
 
@@ -67,7 +67,7 @@ def _check_quaternion(*quaternions: list) -> None:
                for quaternion in quaternions for x in quaternion):
         raise TypeError("This is not the correct type for a value of a quaternion")
 
-def _check_slopes(
+def check_slopes(
     function: Callable,
     t_n: int | float | np.number,
     y_n: int | float | np.number | np.ndarray
@@ -90,7 +90,7 @@ def _check_slopes(
         raise AttributeError("The function doesn't need exactly"
                                 " two parameters")
 
-def _check_step(h: int | float | np.number) -> None:
+def check_step(h: int | float | np.number) -> None:
     """Check that step is strictly positive and of the right type."""
     # Checking type
     if not isinstance(h, (int, float, np.number)):

@@ -31,7 +31,7 @@ def _k1(
     k1 = f(tn, yn)
     """
     # Checkings
-    check._check_slopes(function, t_n, y_n)
+    check.check_slopes(function, t_n, y_n)
     return function(t_n, y_n)
 
 def _k2(
@@ -47,8 +47,8 @@ def _k2(
     k2 = f(tn + h/2, yn + (h/2)*k1)
     """
     # Checkings
-    check._check_slopes(function, t_n, y_n)
-    check._check_step(h)
+    check.check_slopes(function, t_n, y_n)
+    check.check_step(h)
     return function(t_n + h/2, y_n + (h/2) * k1)
 
 def _k3(
@@ -64,8 +64,8 @@ def _k3(
     k3 = f(tn + h/2, yn + (h/2)*k2)
     """
     # Checkings
-    check._check_slopes(function, t_n, y_n)
-    check._check_step(h)
+    check.check_slopes(function, t_n, y_n)
+    check.check_step(h)
     return function(t_n + h/2, y_n + (h/2) * k2)
 
 def _k4(
@@ -81,8 +81,8 @@ def _k4(
     k4 = f(tn + h, yn + h*k3)
     """
     # Checkings
-    check._check_slopes(function, t_n, y_n)
-    check._check_step(h)
+    check.check_slopes(function, t_n, y_n)
+    check.check_step(h)
     return function(t_n + h, y_n + h * k3)
 
 def _yn1(
