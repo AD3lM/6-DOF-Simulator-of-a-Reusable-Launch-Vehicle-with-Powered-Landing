@@ -31,6 +31,17 @@ All the mathematical tools used throughout the project. They are explicitly impl
 
 This is only a simulation of how the vehicle will react given forces that will be implemented in the next parts. I will do a 3-DOF for simplification before adding difficulty and doing a 6-DOF. To check if it is correctly implemented, it will undergo very basic and simplified forces such as constant gravitation and initial velocity, within a basic environnment such as a Flat Earth model. 
 
-- [x] Follow the zipfel documentation from p271 to p272
+- [x] 3-DOF : Follow the zipfel documentation from p271 to p272
+- [ ] 3-DOF : Implement the initialisation matrix function
 - [x] Implementing a 3-DOF simulation.
 - [ ] Implementing a 6-DOF simulation.
+
+### Part 3 : Environnment
+
+This will modelize the atmosphere, the gravitation as well as the wind.
+As for the previous part, one implementation will be dedicated to the 3-DOF simulation and one for the 6-DOF simulation.
+
+- [ ] 3-DOF : Implement the US Standard Atmosphere 1976 modelisation (0 to 86km)
+- [ ] 3-DOF : Implement exponential model from US76 (above 86km) - simplification
+- [ ] 3-DOF : Implement WGS-84 gravity model - fixed earth hypothesis
+- [ ] 3-DOF : Implement HWM14 model for climatology and Dryden / MIL-HDBK-1797 for turbulences
