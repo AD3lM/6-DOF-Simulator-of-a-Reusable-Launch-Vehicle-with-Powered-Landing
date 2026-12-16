@@ -57,6 +57,8 @@ S = 110.4 # K, Sutherland constant
 beta = 1.458E-6 # kg/(s*m*K^0.5), dynamic viscosity constant
 gamma = 1.400 # dimensionless, ratio of specific heat of air
 sigma = 3.65E-10 # m, mean effective collision diameter of molecules
+
+# Tmb
 molecular_scale_temperature = [
     288.15,  # Tm0 (K)
     216.65,  # Tm1 (K)
@@ -67,3 +69,27 @@ molecular_scale_temperature = [
     214.65,  # Tm6 (K)
     186.946  # Tm7 (K)
 ]
+
+# Reference levels of the four segments of the temperature-height profile
+# between 86 and 1000km (Table 5)
+table_5 = {
+    86000: 0.0,    # Z7 (m) L_k7 (K/m)
+    91000: None,   # Z8 (m)
+    110000: 0.012,  # Z9 (m) L_k9 (K/m)
+    120000: None,  # Z10 (m)
+    500000: None,  # Z11 (m)
+    1000000: None  # Z12 (m)
+}
+
+# Constants for the ellipse temperature layer
+Tc = 263.1905 # K
+A = -76.3232  # K
+a = -19942.9  # m
+
+# Constants for the positive gradient temperature layer
+T9 = 240.0 # K
+
+# Constants for the exponential temperature layer
+lambda_exptemp = 0.00001875 # L_k9 / (T_inf - T_10) = 0.012 / (1000 - 360)
+T10 = 360.0     # K
+T_inf = 1000.0  # K
