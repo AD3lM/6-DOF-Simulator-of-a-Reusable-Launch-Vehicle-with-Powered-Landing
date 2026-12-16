@@ -23,13 +23,6 @@ def check_len_list(lists: list, length: int):
                              f" length. Expected : {length}. "
                              f"Received : {len(element_list)}")
 
-def check_shape_ndarray(ndarray: np.ndarray, tuple_shape: tuple):
-    """Check the shape of a ndarray."""
-    if np.shape(ndarray) != tuple_shape:
-        raise ValueError("The ndarray is not of correct shape."
-                         f" Expected : {tuple_shape}. "
-                         f"Received : {np.shape(ndarray)}")
-
 def check_type(elements: list, tuple_type: tuple):
     """Check the type."""
     for element in elements:
