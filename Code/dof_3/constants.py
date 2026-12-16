@@ -57,3 +57,13 @@ S = 110.4 # K, Sutherland constant
 beta = 1.458E-6 # kg/(s*m*K^0.5), dynamic viscosity constant
 gamma = 1.400 # dimensionless, ratio of specific heat of air
 sigma = 3.65E-10 # m, mean effective collision diameter of molecules
+molecular_scale_temperature = [
+    288.15,  # Tm0 (K)
+    216.65,  # Tm1 (K)
+    216.65,  # Tm2 (K)
+    228.65,  # Tm3 (K)
+    270.65,  # Tm4 (K)
+    270.65,  # Tm5 (K)
+    214.65,  # Tm6 (K)
+    186.946  # Tm7 (K)
+]
