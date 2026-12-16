@@ -68,7 +68,7 @@ def molecular_scale_temperature(
     """Compute the molecular scale temperature at a geopotential height.
 
     This is compliant with the US76 documentation, read it for more
-    information. The molecular scale temperature for the seven layer
+    information. The molecular scale temperature for the seven layers
     have been pre computed in the constants.py file to save execution.
     This modelisation is for heights above the surface and below 86km
     (geometric height).
@@ -77,7 +77,7 @@ def molecular_scale_temperature(
         H: Geopotential altitude in meters.
 
     Returns:
-        The molecular scale temperature at the designated geopotential
+        The molecular scale temperature at the specified geopotential
         height.
 
     Raises:
@@ -100,3 +100,93 @@ def molecular_scale_temperature(
             return env_const.molecular_scale_temperature[index] \
                 + env_const.geopotential_heights[lower_bound] \
                 * (H - lower_bound)
+
+def isothermal_layer_temperature() -> float :
+    """Compute the temperature for the isothermal layer (86-91km)."""
+    # T7 = TM7 * M / Mo, Mo = 0.999579, see the documentation
+    return env_const.molecular_scale_temperature[-1] * 0.999579
+
+def ellipse_layer_temperature(
+        Z: int | float | np.number
+        ) -> int | float | np.number:
+    """Compute the temperature for the ellipse layer (91-110km).
+
+    Args:
+        Z: Geometric altitude in meters.
+
+    Returns:
+        The temperature at the specified geometric height.
+
+    Raises:
+        ValueError: Z is out of its interval.
+        TypeError: If Z is not an int, a float or a np.number.
+
+    """
+    # Checking
+    check.check_type([Z], (int, float, np.number))
+    check.check_interval([Z], [[91000, 110000]])
+
+    # Listing the keys of the constant dictionnary
+    list_keys = list(env_const.table_5.keys())
+
+    return env_const.Tc + env_const.A * \
+           (1 - ((Z - list_keys[1]) / env_const.a)**2)**0.5
+
+def positive_gradient_temperature(
+        Z: int | float | np.number
+        ) -> int | float | np.number:
+    """Compute the temperature for the positive gradient layer (110-120km).
+
+    Args:
+        Z: Geometric altitude in meters.
+
+    Returns:
+        The temperature at the specified geometric height.
+
+    Raises:
+        ValueError: Z is out of its interval.
+        TypeError: If Z is not an int, a float or a np.number.
+
+    """
+    # Checking
+    check.check_type([Z], (int, float, np.number))
+    check.check_interval([Z], [[110000, 120000]])
+
+    # Listing the keys of the constant dictionnary
+    list_keys = list(env_const.table_5.keys())
+
+    # Variables
+    Z9 = list_keys[2]
+    L_k9 = env_const.table_5[Z9]
+
+    return env_const.T9 + L_k9 * (Z - Z9)
+
+def exponential_temperature(
+        Z: int | float | np.number
+        ) -> int | float | np.number:
+    """Compute the temperature for the exponential layer (120-1000km).
+
+    Args:
+        Z: Geometric altitude in meters.
+
+    Returns:
+        The temperature at the specified geometric height.
+
+    Raises:
+        ValueError: Z is out of its interval.
+        TypeError: If Z is not an int, a float or a np.number.
+
+    """
+    # Checking
+    check.check_type([Z], (int, float, np.number))
+    check.check_interval([Z], [[120000, 1000000]])
+
+    # Listing the keys of the constant dictionnary
+    list_keys = list(env_const.table_5.keys())
+
+    # Variables
+    Z10 = list_keys[3]
+    sigma = (Z - Z10) * (env_const.ro + Z10) / (env_const.ro + Z)
+
+    return env_const.T_inf - (env_const.T_inf - env_const.T10) \
+            * np.exp(-env_const.lambda_exptemp * sigma)
