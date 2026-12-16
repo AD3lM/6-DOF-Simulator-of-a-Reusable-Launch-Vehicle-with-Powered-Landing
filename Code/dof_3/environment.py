@@ -61,3 +61,42 @@ def altitude_conversion(
         raise ValueError("Geometric heights and Geopotential altitude "
                          "can't be both None or both a number."
                          f"H = {H}, Z = {Z}")
+
+def molecular_scale_temperature(
+        H: int | float | np.number
+        ) -> int | float | np.number:
+    """Compute the molecular scale temperature at a geopotential height.
+
+    This is compliant with the US76 documentation, read it for more
+    information. The molecular scale temperature for the seven layer
+    have been pre computed in the constants.py file to save execution.
+    This modelisation is for heights above the surface and below 86km
+    (geometric height).
+
+    Args:
+        H: Geopotential altitude in meters.
+
+    Returns:
+        The molecular scale temperature at the designated geopotential
+        height.
+
+    Raises:
+        ValueError: H is out of its interval.
+        TypeError: If H is not an int, a float or a np.number.
+
+    """
+    # Checking
+    check.check_type([H], (int, float, np.number))
+    check.check_interval([H], [[0, altitude_conversion(86000, None)]])
+
+    # Listing the keys of the constant dictionnary
+    list_keys = list(env_const.geopotential_heights.keys())
+
+    # Looping from the highest lower_bound to the lowest (len - 2)
+    for index in range(len(env_const.geopotential_heights) - 2, -1, -1):
+        # Matching the layer at which stands H
+        lower_bound = list_keys[index]
+        if lower_bound <= H:
+            return env_const.molecular_scale_temperature[index] \
+                + env_const.geopotential_heights[lower_bound] \
+                * (H - lower_bound)
