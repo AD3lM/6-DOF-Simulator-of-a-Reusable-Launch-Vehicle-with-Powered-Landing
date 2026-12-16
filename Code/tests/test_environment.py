@@ -118,6 +118,7 @@ EXPONENTIAL_VALUES = [
 
 # (name of the function, lower limit, upper limit) of the layers in Z.
 UPPER_LAYERS = [
+    ("isothermal_layer_temperature", 86000.0, 91000.0),
     ("ellipse_layer_temperature", 91000.0, 110000.0),
     ("positive_gradient_temperature", 110000.0, 120000.0),
     ("exponential_temperature", 120000.0, 1000000.0),
@@ -322,67 +323,68 @@ def test_error_message_gives_the_value():
 #   TEMPERATURE (0 - 86km)
 # =========================
 
+def to_z(h):
+    """Geometric height matching a geopotential altitude."""
+    return env.altitude_conversion(Z=None, H=h)
+
+
 @pytest.mark.parametrize(("h", "expected"), LAYER_BASES)
 def test_temperature_at_layer_bases(h, expected):
     """T_M at each layer boundary and at the top of the model."""
-    assert env.molecular_scale_temperature(h) == pytest.approx(
+    assert env.molecular_scale_temperature(to_z(h)) == pytest.approx(
         expected, abs=1e-3)
 
 
 @pytest.mark.parametrize(("h", "expected"), LAYER_INSIDE)
 def test_temperature_inside_layers(h, expected):
     """T_M in the middle of each layer."""
-    assert env.molecular_scale_temperature(h) == pytest.approx(
+    assert env.molecular_scale_temperature(to_z(h)) == pytest.approx(
         expected, abs=1e-9)
 
 
 @pytest.mark.parametrize(("z", "expected"), TABLE_TEMPERATURES)
 def test_temperature_against_us76_table(z, expected):
-    """Conversion and temperature together match Table I.
-
-    Below 80 km, T is equal to T_M.
-    """
-    h = env.altitude_conversion(Z=z, H=None)
-    assert env.molecular_scale_temperature(h) == pytest.approx(
+    """T_M matches Table I, as T is equal to T_M below 80 km."""
+    assert env.molecular_scale_temperature(z) == pytest.approx(
         expected, abs=1e-3)
 
 
 def test_temperature_at_86_km_geometric():
     """The top of the model, Z = 86 km, is accepted."""
-    h = env.altitude_conversion(Z=86000.0, H=None)
-    assert env.molecular_scale_temperature(h) == pytest.approx(
+    assert env.molecular_scale_temperature(86000.0) == pytest.approx(
         186.946, abs=1e-3)
 
 
 @pytest.mark.parametrize("h", [base for base, _ in LAYER_BASES[1:-1]])
 def test_temperature_is_continuous(h):
     """No jump when going from one layer to the next."""
-    below = env.molecular_scale_temperature(h - 1e-6)
-    above = env.molecular_scale_temperature(h + 1e-6)
+    below = env.molecular_scale_temperature(to_z(h - 1e-6))
+    above = env.molecular_scale_temperature(to_z(h + 1e-6))
     assert below == pytest.approx(above, abs=1e-6)
 
 
 @pytest.mark.parametrize(("base", "top", "gradient"), LAYER_GRADIENTS)
 def test_temperature_gradient(base, top, gradient):
-    """The slope inside each layer is the one of the US76."""
+    """The slope with respect to H is the one of the US76."""
     low = base + 0.25 * (top - base)
     high = base + 0.75 * (top - base)
-    slope = (env.molecular_scale_temperature(high)
-             - env.molecular_scale_temperature(low)) / (high - low)
-    assert slope == pytest.approx(gradient, abs=1e-12)
+    slope = (env.molecular_scale_temperature(to_z(high))
+             - env.molecular_scale_temperature(to_z(low))) / (high - low)
+    assert slope == pytest.approx(gradient, abs=1e-11)
 
 
 def test_temperature_range_on_the_whole_model():
     """T_M stays between the top value and the ground value."""
-    for h in np.linspace(0.0, H_TOP, 2000):
-        assert 186.9 < env.molecular_scale_temperature(h) <= 288.15
+    for z in np.linspace(0.0, 86000.0, 2000):
+        assert 186.9 < env.molecular_scale_temperature(z) <= 288.15
 
 
 @pytest.mark.parametrize("value", VALID_NUMBERS)
 def test_temperature_accepted_number_types(value):
     """int, float and numpy numbers are accepted."""
+    h = R0 * 100.0 / (R0 + 100.0)
     assert env.molecular_scale_temperature(value) == pytest.approx(
-        287.5, abs=1e-6)
+        288.15 - 0.0065 * h, abs=1e-6)
 
 
 def test_temperature_constants_are_not_modified():
@@ -402,7 +404,7 @@ def test_temperature_wrong_type_raises(bad):
 
 
 @pytest.mark.parametrize(
-    "outside", [-1000.0, -1.0, -1e-9, H_TOP + 0.1, 86000.0, 1e9, np.inf])
+    "outside", [-1000.0, -1.0, -1e-9, 86000.1, 1e9, np.inf])
 def test_temperature_out_of_interval_raises(outside):
     """Below the sea level or above the top of the model."""
     with pytest.raises(ValueError, match="interval"):
@@ -415,31 +417,27 @@ def test_temperature_nan_raises(nan):
     with pytest.raises(ValueError, match="nan"):
         env.molecular_scale_temperature(nan)
 
+
 # =========================
 #   TEMPERATURE (86 - 91km)
 # =========================
 
-def test_isothermal_temperature_value():
-    """T7 matches the US76 value."""
-    assert env.isothermal_layer_temperature() == pytest.approx(
+@pytest.mark.parametrize("z", [86000.0, 88000.0, 91000.0])
+def test_isothermal_temperature_value(z):
+    """T7 matches the US76 value in the whole layer."""
+    assert env.isothermal_layer_temperature(z) == pytest.approx(
         T_ISOTHERMAL, abs=1e-4)
 
 
 def test_isothermal_temperature_is_kinetic():
     """T is below the molecular scale temperature, as M < M0."""
     t_molecular = env.env_const.molecular_scale_temperature[-1]
-    assert env.isothermal_layer_temperature() < t_molecular
+    assert env.isothermal_layer_temperature(88000.0) < t_molecular
 
 
 def test_isothermal_temperature_returns_a_float():
     """The result is a single number."""
-    assert isinstance(env.isothermal_layer_temperature(), float)
-
-
-def test_isothermal_temperature_takes_no_argument():
-    """The layer is isothermal: no altitude is needed."""
-    with pytest.raises(TypeError):
-        env.isothermal_layer_temperature(88000.0)
+    assert isinstance(env.isothermal_layer_temperature(88000.0), float)
 
 
 # =========================
@@ -517,7 +515,7 @@ def test_exponential_temperature_is_increasing_and_bounded():
     assert max(values) < env.env_const.T_inf
 
 
-# --- Checkings of the layers above 91 km ---
+# --- Checkings of the layers above 86 km ---
 
 @pytest.mark.parametrize(("name", "low", "high"), UPPER_LAYERS)
 def test_upper_layers_accepted_number_types(name, low, high):
@@ -553,3 +551,103 @@ def test_upper_layers_wrong_type_raises(name, low, high, bad):
     """Only a single real number is accepted."""
     with pytest.raises(TypeError):
         getattr(env, name)(bad)
+
+# =========================
+#   TEMPERATURE (0 - 1000km)
+# =========================
+
+# (Z geometric in m, T in K) on the whole model.
+US76_VALUES = [
+    *TABLE_TEMPERATURES,
+    (86000.001, T_ISOTHERMAL),
+    (88000.0, T_ISOTHERMAL),
+    *ELLIPSE_VALUES[1:],
+    *GRADIENT_VALUES[1:],
+    *EXPONENTIAL_VALUES[1:],
+]
+
+# (Z inside a layer, function which has to be called).
+DISPATCH = [
+    (40000.0, "molecular_scale_temperature"),
+    (88000.0, "isothermal_layer_temperature"),
+    (100000.0, "ellipse_layer_temperature"),
+    (115000.0, "positive_gradient_temperature"),
+    (500000.0, "exponential_temperature"),
+]
+
+
+@pytest.mark.parametrize(("z", "expected"), US76_VALUES)
+def test_us76_temperature_values(z, expected):
+    """The temperature matches the US76 on the whole model."""
+    assert env.temperature_us76(z) == pytest.approx(expected, abs=1e-2)
+
+
+@pytest.mark.parametrize(("z", "name"), DISPATCH)
+def test_us76_temperature_calls_the_right_layer(z, name):
+    """The result is the one of the layer containing Z."""
+    assert env.temperature_us76(z) == getattr(env, name)(z)
+
+
+@pytest.mark.parametrize("boundary", [91000.0, 110000.0, 120000.0])
+def test_us76_temperature_is_continuous_above_86_km(boundary):
+    """No jump between two layers of the kinetic temperature."""
+    below = env.temperature_us76(boundary - 1e-6)
+    above = env.temperature_us76(boundary + 1e-6)
+    assert below == pytest.approx(above, abs=1e-3)
+
+
+def test_us76_temperature_jump_at_86_km():
+    """T_M becomes T at 86 km: the M / M0 correction gives a small jump.
+
+    The correction between 80 and 86 km is neglected.
+    """
+    below = env.temperature_us76(86000.0)
+    above = env.temperature_us76(86000.001)
+    assert below - above == pytest.approx(0.079, abs=1e-3)
+
+
+def test_us76_temperature_boundary_belongs_to_the_lower_layer():
+    """At 86 km exactly, the molecular scale temperature is returned."""
+    assert env.temperature_us76(86000.0) == env.molecular_scale_temperature(
+        86000.0)
+
+
+@pytest.mark.parametrize("z", [0.0, 1000000.0])
+def test_us76_temperature_limits_are_accepted(z):
+    """The surface and the top of the model return a number."""
+    assert np.isfinite(env.temperature_us76(z))
+
+
+def test_us76_temperature_range_on_the_whole_model():
+    """A value is returned everywhere, within the model range."""
+    for z in np.linspace(0.0, 1000000.0, 5000):
+        assert 186.8 < env.temperature_us76(z) <= 1000.0
+
+
+@pytest.mark.parametrize("value", VALID_NUMBERS)
+def test_us76_temperature_accepted_number_types(value):
+    """int, float and numpy numbers give the same result."""
+    assert env.temperature_us76(value) == pytest.approx(
+        env.temperature_us76(100.0), rel=1e-6)
+
+
+@pytest.mark.parametrize("bad", [*INVALID_TYPES, None, np.array([1.0])])
+def test_us76_temperature_wrong_type_raises(bad):
+    """Only a single real number is accepted."""
+    with pytest.raises(TypeError):
+        env.temperature_us76(bad)
+
+
+@pytest.mark.parametrize(
+    "outside", [-1000.0, -1.0, -1e-9, 1000000.1, 1e9, np.inf])
+def test_us76_temperature_out_of_interval_raises(outside):
+    """Below the sea level or above 1000 km."""
+    with pytest.raises(ValueError, match="interval"):
+        env.temperature_us76(outside)
+
+
+@pytest.mark.parametrize("nan", NAN_VALUES)
+def test_us76_temperature_nan_raises(nan):
+    """A nan altitude is refused."""
+    with pytest.raises(ValueError, match="nan"):
+        env.temperature_us76(nan)
