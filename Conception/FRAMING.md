@@ -133,6 +133,8 @@ To understand, I first started to implement a 3-DOF simulation with its own hypo
 - The initial condition (position and velocity) are given.
 - It use a NED referential.
 - It takes the gravitation constant and equal to $g_0 = 9{,}80665\ \mathrm{m/s^2}$.
+- The atmosphere model used is the US76.
+- Temperature at 86km is discontinuous but the difference is negligable. 
 
 ## References
 
