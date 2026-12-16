@@ -72,14 +72,14 @@ molecular_scale_temperature = [
 
 # Reference levels of the four segments of the temperature-height profile
 # between 86 and 1000km (Table 5)
-table_5 = {
-    86000: 0.0,    # Z7 (m) L_k7 (K/m)
-    91000: None,   # Z8 (m)
-    110000: 0.012,  # Z9 (m) L_k9 (K/m)
-    120000: None,  # Z10 (m)
-    500000: None,  # Z11 (m)
-    1000000: None  # Z12 (m)
-}
+table_5 = [
+    [86000, 0.0],    # Z7 (m) L_k7 (K/m)
+    [91000, None],   # Z8 (m)
+    [110000, 0.012], # Z9 (m) L_k9 (K/m)
+    [120000, None],  # Z10 (m)
+    [500000, None],  # Z11 (m)
+    [1000000, None]  # Z12 (m)
+]
 
 # Constants for the ellipse temperature layer
 Tc = 263.1905 # K
