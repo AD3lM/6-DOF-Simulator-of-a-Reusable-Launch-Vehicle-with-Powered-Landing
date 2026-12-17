@@ -304,3 +304,107 @@ def pressure_86km(
                 return P_b \
                     * np.exp(-env_const.g_o_prime * env_const.M_o \
                              * (H - H_b) / (env_const.gas_R * T_Mb))
+
+def _gravitational_acceleration(
+        Z: int | float | np.number
+        ) -> int | float | np.number:
+    """Compute the gravitational acceleration for different height values.
+    
+    Given a geometric height, we compute the gravitational acceleration
+    using the equation number 17 in the US76 documentation.
+
+    Args:
+        Z: Geometric altitude in meters.
+
+    Returns:
+        The gravitational acceleration in m/s²
+
+    Raises:
+        ValueError: Z is out of its interval.
+        TypeError: If Z is not an int, a float or a np.number.
+
+    """
+    # Checking
+    check.check_type([Z], (int, float, np.number))
+    check.check_interval([Z], [[0, 1000000]])
+
+    # Variables
+    g_o = env_const.g_o
+    r_o = env_const.ro
+
+    return g_o * (r_o / (r_o + Z))**2
+
+def _dT_dZ():
+    """Implement the 26, 28, 30 and 32 equations"""
+
+def _nu_i_Di_K():
+    """Implement the 37 equation
+    
+    we need:
+        - Qi : given
+        - qi : given
+        - Ui : given
+        - ui : given
+        - Wi : given
+        - wi : given
+        - Z : parameter
+    """
+
+def _K():
+    """Implement 7a;b;c equations"""
+
+def _Di():
+    """Implement the 8 equation
+
+    we need:
+        - ai : given
+        - bi : given
+        - T : implemented
+        - sigma ni: not implemented
+    """
+
+def _f():
+    """Implement the 36 equation
+    
+    we need:
+        - g : ok
+        - R*: ok
+        - T: ok
+        - Di: not implemented
+        - K: not implemented
+        - Mi: given
+        - M: not implemented, don't know how to do it
+        - alpha_i: given
+    """
+
+def _number_density():
+    """Implement the 35 equation
+    
+    we need:
+        - ni7 : given
+        - T7  : implemented 
+        - T   : implemented
+        - Z7  : given
+        - Z   : parameter of this function
+        - f(Z): not implemented
+        - nu_i / (Di + K) : not implemented
+    """
+
+def _sum_number_densities():
+    """Make the sum of the number densities
+    
+    we need:
+        - number densities function : not implemented
+    """
+
+def _pressure_grid():
+    """Implement the 33c equation and create a pressure grid once.
+    
+    we need :
+        - k : ok
+        - T : implemented
+        - sigma n : not implemented
+    """
+
+def pressure_1000km():
+    """Interpolate the pressure by using the pressure grid computed once"""
