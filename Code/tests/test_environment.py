@@ -124,6 +124,34 @@ UPPER_LAYERS = [
     ("exponential_temperature", 120000.0, 1000000.0),
 ]
 
+# (H in m', P in Pa) at the base of each layer (US76).
+PRESSURE_BASES = [
+    (0.0, 101325.0),
+    (11000.0, 22632.06),
+    (20000.0, 5474.889),
+    (32000.0, 868.0187),
+    (47000.0, 110.9063),
+    (51000.0, 66.93887),
+    (71000.0, 3.956420),
+]
+
+# (Z geometric in m, P in Pa) as tabulated in the US76 (Table I).
+TABLE_PRESSURES = [
+    (0.0, 101325.0),
+    (5000.0, 54048.0),
+    (10000.0, 26500.0),
+    (15000.0, 12111.0),
+    (20000.0, 5529.3),
+    (25000.0, 2549.2),
+    (30000.0, 1197.0),
+    (40000.0, 287.14),
+    (50000.0, 79.779),
+    (60000.0, 21.958),
+    (70000.0, 5.2209),
+    (80000.0, 1.0524),
+    (86000.0, 0.37338),
+]
+
 # =========================
 #         CONVERSION
 # =========================
@@ -651,3 +679,87 @@ def test_us76_temperature_nan_raises(nan):
     """A nan altitude is refused."""
     with pytest.raises(ValueError, match="nan"):
         env.temperature_us76(nan)
+
+# =========================
+#   PRESSURE (0 - 86km)
+# =========================
+
+@pytest.mark.parametrize(("h", "expected"), PRESSURE_BASES)
+def test_pressure_at_layer_bases(h, expected):
+    """P at the base of each layer."""
+    assert env.pressure_86km(to_z(h)) == pytest.approx(expected, rel=1e-6)
+
+
+@pytest.mark.parametrize(("z", "expected"), TABLE_PRESSURES)
+def test_pressure_against_us76_table(z, expected):
+    """P matches Table I on the whole model."""
+    assert env.pressure_86km(z) == pytest.approx(expected, rel=2e-4)
+
+
+def test_pressure_at_sea_level_is_exact():
+    """P0 = 101325 Pa."""
+    assert env.pressure_86km(0.0) == 101325.0
+
+
+@pytest.mark.parametrize("h", [base for base, _ in PRESSURE_BASES[1:]])
+def test_pressure_is_continuous(h):
+    """No jump when going from one layer to the next."""
+    below = env.pressure_86km(to_z(h - 1e-6))
+    above = env.pressure_86km(to_z(h + 1e-6))
+    assert below == pytest.approx(above, rel=1e-8)
+
+
+def test_pressure_is_decreasing():
+    """P strictly decreases with the altitude and stays positive."""
+    values = [env.pressure_86km(z) for z in np.linspace(0.0, 86000.0, 5000)]
+    assert all(a > b for a, b in zip(values, values[1:], strict=False))
+    assert values[-1] > 0
+
+
+@pytest.mark.parametrize(("base", "top", "_gradient"), LAYER_GRADIENTS)
+def test_pressure_hydrostatic_equilibrium(base, top, _gradient):
+    """DP/dH = -rho * g0, with rho = P * M0 / (R* * T_M), in each layer."""
+    h = (base + top) / 2
+    step = 1.0
+    z = to_z(h)
+    slope = (env.pressure_86km(to_z(h + step))
+             - env.pressure_86km(to_z(h - step))) / (2 * step)
+    density = (env.pressure_86km(z) * 28.9644
+               / (8314.32 * env.molecular_scale_temperature(z)))
+    assert slope == pytest.approx(-density * 9.80665, rel=1e-6)
+
+
+@pytest.mark.parametrize("value", VALID_NUMBERS)
+def test_pressure_accepted_number_types(value):
+    """int, float and numpy numbers give the same result."""
+    assert env.pressure_86km(value) == pytest.approx(
+        env.pressure_86km(100.0), rel=1e-6)
+
+
+def test_pressure_constants_are_not_modified():
+    """Calling the function does not alter the constant tables."""
+    before = list(env.env_const.P_b)
+    env.pressure_86km(40000.0)
+    assert env.env_const.P_b == before
+
+
+@pytest.mark.parametrize("bad", [*INVALID_TYPES, None, np.array([1.0])])
+def test_pressure_wrong_type_raises(bad):
+    """Only a single real number is accepted."""
+    with pytest.raises(TypeError):
+        env.pressure_86km(bad)
+
+
+@pytest.mark.parametrize(
+    "outside", [-1000.0, -1.0, -1e-9, 86000.1, 1e9, np.inf])
+def test_pressure_out_of_interval_raises(outside):
+    """Below the sea level or above 86 km."""
+    with pytest.raises(ValueError, match="interval"):
+        env.pressure_86km(outside)
+
+
+@pytest.mark.parametrize("nan", NAN_VALUES)
+def test_pressure_nan_raises(nan):
+    """A nan altitude is refused."""
+    with pytest.raises(ValueError, match="nan"):
+        env.pressure_86km(nan)
