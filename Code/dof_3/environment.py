@@ -10,6 +10,7 @@ Description: Use the US76 documentation for the modelisation of the
 
 # Library
 from types import NoneType
+from collections.abc import Callable
 
 import numpy as np
 
@@ -66,7 +67,7 @@ def altitude_conversion(
 #            TEMPERATURE
 # =================================
 
-def molecular_scale_temperature(
+def _molecular_scale_temperature(
         Z: int | float | np.number
         ) -> int | float | np.number:
     """Compute the molecular scale temperature at a geopotential height.
@@ -108,7 +109,7 @@ def molecular_scale_temperature(
                 + env_const.geopotential_heights[lower_bound] \
                 * (H - lower_bound)
 
-def isothermal_layer_temperature(Z: int | float | np.number) -> float :
+def _isothermal_layer_temperature(Z: int | float | np.number) -> float :
     """Compute the temperature for the isothermal layer (86-91km)."""
     # Checking
     check.check_type([Z], (int, float, np.number))
@@ -119,7 +120,7 @@ def isothermal_layer_temperature(Z: int | float | np.number) -> float :
     # T7 = TM7 * M / Mo, Mo = 0.999579, see the documentation
     return env_const.molecular_scale_temperature[-1] * 0.999579
 
-def ellipse_layer_temperature(
+def _ellipse_layer_temperature(
         Z: int | float | np.number
         ) -> int | float | np.number:
     """Compute the temperature for the ellipse layer (91-110km).
@@ -144,7 +145,7 @@ def ellipse_layer_temperature(
     return env_const.Tc + env_const.A * \
            (1 - ((Z - env_const.table_5[1][0]) / env_const.a)**2)**0.5
 
-def positive_gradient_temperature(
+def _positive_gradient_temperature(
         Z: int | float | np.number
         ) -> int | float | np.number:
     """Compute the temperature for the positive gradient layer (110-120km).
@@ -172,7 +173,7 @@ def positive_gradient_temperature(
 
     return env_const.T9 + L_k9 * (Z - Z9)
 
-def exponential_temperature(
+def _exponential_temperature(
         Z: int | float | np.number
         ) -> int | float | np.number:
     """Compute the temperature for the exponential layer (120-1000km).
@@ -197,19 +198,19 @@ def exponential_temperature(
 
     # Variables
     Z10 = env_const.table_5[3][0]
-    sigma = (Z - Z10) * (env_const.ro + Z10) / (env_const.ro + Z)
+    xi = (Z - Z10) * (env_const.ro + Z10) / (env_const.ro + Z)
 
     return env_const.T_inf - (env_const.T_inf - env_const.T10) \
-            * np.exp(-env_const.lambda_exptemp * sigma)
+            * np.exp(-env_const.lambda_exptemp * xi)
 
 
 # Upper bound: function associated
-LAYERS = {
-    env_const.table_5[0][0]: molecular_scale_temperature,
-    env_const.table_5[1][0]: isothermal_layer_temperature,
-    env_const.table_5[2][0]: ellipse_layer_temperature,
-    env_const.table_5[3][0]: positive_gradient_temperature,
-    env_const.table_5[5][0]: exponential_temperature
+LAYERS_TEMPERATURE = {
+    env_const.table_5[0][0]: _molecular_scale_temperature,
+    env_const.table_5[1][0]: _isothermal_layer_temperature,
+    env_const.table_5[2][0]: _ellipse_layer_temperature,
+    env_const.table_5[3][0]: _positive_gradient_temperature,
+    env_const.table_5[5][0]: _exponential_temperature
 }
 
 def temperature_us76(
@@ -240,7 +241,7 @@ def temperature_us76(
     check.check_interval([Z], [[0, env_const.table_5[5][0]]])
 
     # Calling the function matching the geometric height
-    for upper_bound_height, matching_function in LAYERS.items():
+    for upper_bound_height, matching_function in LAYERS_TEMPERATURE.items():
         if upper_bound_height >= Z:
             return matching_function(Z)
 
@@ -334,8 +335,146 @@ def _gravitational_acceleration(
 
     return g_o * (r_o / (r_o + Z))**2
 
-def _dT_dZ():
-    """Implement the 26, 28, 30 and 32 equations"""
+def _isothermal_layer_temperature_gradient(
+        Z: int | float | np.number
+        ) -> float:
+    """Compute the temperature gradient for the isothermal layer (86-91km)."""
+    # Checking
+    check.check_type([Z], (int, float, np.number))
+    check.check_interval(
+        [Z], [[env_const.table_5[0][0], env_const.table_5[1][0]]]
+        )
+
+    # Gradient null
+    return 0.0
+
+def _ellipse_layer_temperature_gradient(
+        Z: int | float | np.number
+        ) -> int | float | np.number:
+    """Compute the temperature gradient for the ellipse layer (91-110km).
+
+    Args:
+        Z: Geometric altitude in meters.
+
+    Returns:
+        The temperature gradient at the specified geometric height in K/m.
+
+    Raises:
+        ValueError: Z is out of its interval.
+        TypeError: If Z is not an int, a float or a np.number.
+
+    """
+    # Checking
+    check.check_type([Z], (int, float, np.number))
+    check.check_interval(
+        [Z], [[env_const.table_5[1][0], env_const.table_5[2][0]]]
+        )
+
+    # Variables
+    A = env_const.A
+    a = env_const.a
+    Z8 = env_const.table_5[1][0]
+
+    return - A / a \
+            * ((Z - Z8) / a) \
+            * (1 - ((Z - Z8)/a)**2)**(-0.5)
+
+def _positive_gradient_temperature_gradient(
+        Z: int | float | np.number
+        ) -> int | float | np.number:
+    """Compute the temperature gradient for the + gradient layer (110-120km).
+
+    Args:
+        Z: Geometric altitude in meters.
+
+    Returns:
+        The temperature gradient at the specified geometric height in K/m.
+
+    Raises:
+        ValueError: Z is out of its interval.
+        TypeError: If Z is not an int, a float or a np.number.
+
+    """
+    # Checking
+    check.check_type([Z], (int, float, np.number))
+    check.check_interval(
+        [Z], [[env_const.table_5[2][0], env_const.table_5[3][0]]]
+        )
+
+    return env_const.table_5[2][1]
+
+def _exponential_temperature_gradient(
+        Z: int | float | np.number
+        ) -> int | float | np.number:
+    """Compute the temperature gradient for the exponential layer (120-1000km).
+
+    Args:
+        Z: Geometric altitude in meters.
+
+    Returns:
+        The temperature gradient at the specified geometric height in K/m.
+
+    Raises:
+        ValueError: Z is out of its interval.
+        TypeError: If Z is not an int, a float or a np.number.
+
+    """
+    # Checking
+    check.check_type([Z], (int, float, np.number))
+    check.check_interval(
+        [Z],
+        [[env_const.table_5[3][0], env_const.table_5[5][0]]]
+    )
+
+    # Variables
+    lambda_exp = env_const.lambda_exptemp
+    T_inf = env_const.T_inf
+    T_10 = env_const.T10
+    ro = env_const.ro
+    Z10 = env_const.table_5[3][0]
+    xi = (Z - Z10) * (ro + Z10) / (ro + Z)
+
+    return lambda_exp * (T_inf - T_10) \
+            * ((ro + Z10) / (ro + Z))**2\
+            * np.exp(-lambda_exp * xi)
+
+# Upper bound: function associated
+LAYERS_TEMPERATURE_GRADIENT = {
+    env_const.table_5[1][0]: _isothermal_layer_temperature_gradient,
+    env_const.table_5[2][0]: _ellipse_layer_temperature_gradient,
+    env_const.table_5[3][0]: _positive_gradient_temperature_gradient,
+    env_const.table_5[5][0]: _exponential_temperature_gradient
+}
+
+def _temperature_gradient(
+        Z: int | float | np.number
+        ) -> int | float | np.number :
+    """Compute the temperature gradient from 86 to 1000km.
+    
+    It implements equations 26, 28, 30 and 32 to compute temperature 
+    gradient at different height layers.
+
+    Args:
+        Z: Geometric altitude in meters.
+
+    Returns:
+        The temperature gradient at the specified geometric height in K/m.
+
+    Raises:
+        ValueError: Z is out of its interval.
+        TypeError: If Z is not an int, a float or a np.number.
+    """
+    # Checking
+    check.check_type([Z], (int, float, np.number))
+    check.check_interval([Z], [
+        [env_const.table_5[0][0], env_const.table_5[5][0]]
+        ])
+
+    # Calling the function matching the geometric height
+    for upper_bound_height, matching_function \
+    in LAYERS_TEMPERATURE_GRADIENT.items():
+        if upper_bound_height >= Z:
+            return matching_function(Z)   
 
 def _nu_i_Di_K():
     """Implement the 37 equation
