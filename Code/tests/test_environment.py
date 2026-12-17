@@ -152,6 +152,18 @@ TABLE_PRESSURES = [
     (86000.0, 0.37338),
 ]
 
+# (Z geometric in m, g in m/s²) as tabulated in the US76.
+TABLE_GRAVITY = [
+    (0.0, 9.80665),
+    (10000.0, 9.7759),
+    (50000.0, 9.6542),
+    (86000.0, 9.5466),
+    (100000.0, 9.5052),
+    (200000.0, 9.2175),
+    (500000.0, 8.4286),
+    (1000000.0, 7.3218),
+]
+
 # =========================
 #         CONVERSION
 # =========================
@@ -763,3 +775,66 @@ def test_pressure_nan_raises(nan):
     """A nan altitude is refused."""
     with pytest.raises(ValueError, match="nan"):
         env.pressure_86km(nan)
+
+# =========================
+#   PRESSURE (86 - 1000km)
+# =========================
+
+# _gravitational_acceleration
+
+@pytest.mark.parametrize(("z", "expected"), TABLE_GRAVITY)
+def test_gravity_against_us76_table(z, expected):
+    """G matches the US76 values."""
+    assert env._gravitational_acceleration(z) == pytest.approx(
+        expected, abs=1e-3)
+
+
+def test_gravity_at_sea_level_is_g0():
+    """G equals g0 at the surface."""
+    assert env._gravitational_acceleration(0.0) == 9.80665
+
+
+def test_gravity_is_decreasing_and_positive():
+    """G strictly decreases with the altitude."""
+    values = [env._gravitational_acceleration(z)
+              for z in np.linspace(0.0, 1000000.0, 1000)]
+    assert all(a > b for a, b in zip(values, values[1:], strict=False))
+    assert values[-1] > 0
+
+
+@pytest.mark.parametrize("z", [1000.0, 86000.0, 500000.0])
+def test_gravity_is_consistent_with_geopotential_altitude(z):
+    """DH/dZ = g(Z) / g0, the definition of the geopotential altitude."""
+    step = 1.0
+    slope = (env.altitude_conversion(Z=z + step, H=None)
+             - env.altitude_conversion(Z=z - step, H=None)) / (2 * step)
+    assert env._gravitational_acceleration(z) / 9.80665 == pytest.approx(
+        slope, rel=1e-7)
+
+
+@pytest.mark.parametrize("value", VALID_NUMBERS)
+def test_gravity_accepted_number_types(value):
+    """int, float and numpy numbers give the same result."""
+    assert env._gravitational_acceleration(value) == pytest.approx(
+        env._gravitational_acceleration(100.0), rel=1e-6)
+
+
+@pytest.mark.parametrize("bad", [*INVALID_TYPES, None, np.array([1.0])])
+def test_gravity_wrong_type_raises(bad):
+    """Only a single real number is accepted."""
+    with pytest.raises(TypeError):
+        env._gravitational_acceleration(bad)
+
+
+@pytest.mark.parametrize("negative", [-1.0, -1e-9, -1000.0, -R0])
+def test_gravity_negative_altitude_raises(negative):
+    """Below the sea level."""
+    with pytest.raises(ValueError, match="interval"):
+        env._gravitational_acceleration(negative)
+
+
+@pytest.mark.parametrize("nan", NAN_VALUES)
+def test_gravity_nan_raises(nan):
+    """A nan altitude is refused."""
+    with pytest.raises(ValueError, match="nan"):
+        env._gravitational_acceleration(nan)
