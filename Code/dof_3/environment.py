@@ -199,10 +199,10 @@ def exponential_temperature(
 
 # Upper bound: function associated
 LAYERS = {
-    env_const.table_5[0][0]:   molecular_scale_temperature,
-    env_const.table_5[1][0]:   isothermal_layer_temperature,
-    env_const.table_5[2][0]:  ellipse_layer_temperature,
-    env_const.table_5[3][0]:  positive_gradient_temperature,
+    env_const.table_5[0][0]: molecular_scale_temperature,
+    env_const.table_5[1][0]: isothermal_layer_temperature,
+    env_const.table_5[2][0]: ellipse_layer_temperature,
+    env_const.table_5[3][0]: positive_gradient_temperature,
     env_const.table_5[5][0]: exponential_temperature
 }
 
@@ -237,3 +237,61 @@ def temperature_us76(
     for upper_bound_height, matching_function in LAYERS.items():
         if upper_bound_height >= Z:
             return matching_function(Z)
+
+# =================================
+#             PRESSURE
+# =================================
+
+def pressure_86km(
+        Z: int | float | np.number
+        ) -> int | float | np.number:
+    """Compute the pressure for geometric height between 0 and 86 km.
+
+    The formula use geopotential height but the argument of the function is the
+    geometric height so a conversion is made. Two formulas are used, one when
+    the molecular scale temperature gradient is equal to zero and one when it is not.
+
+    Args:
+        Z: Geometric altitude in meters.
+
+    Returns:
+        The pressure at the specified geometric height.
+
+    Raises:
+        ValueError: Z is out of its interval.
+        TypeError: If Z is not an int, a float or a np.number.
+
+    """
+    # Checking
+    check.check_type([Z], (int, float, np.number))
+    check.check_interval([Z], [[0, 86000]])
+
+    # Listing the keys of the constant dictionnary
+    list_keys = list(env_const.geopotential_heights.keys())
+    # Converting to geopotential height
+    H = altitude_conversion(Z, None)
+
+    # Looping from the highest lower_bound to the lowest (len - 2)
+    for index in range(len(env_const.geopotential_heights) - 2, -1, -1):
+
+        # Matching the layer at which stands H
+        lower_bound = list_keys[index]
+        # Molecular scale temperature gradient, it helps choosing the right formula
+        L_Mb = env_const.geopotential_heights[lower_bound]
+
+        if lower_bound <= H:
+            # Variables
+            T_Mb = env_const.molecular_scale_temperature[index]
+            P_b = env_const.P_b[index]
+            H_b = lower_bound # For readability sake
+
+            # First formula (33a)
+            if L_Mb != 0:
+                return  P_b * (T_Mb / (T_Mb + L_Mb * (H - H_b))) \
+                        **(env_const.g_o_prime * env_const.M_o / \
+                           (env_const.gas_R * L_Mb))
+
+            # Second formula (33b)
+            else:
+                return P_b * np.exp(-env_const.g_o_prime * env_const.M_o * (H - H_b)\
+                       / (env_const.gas_R * T_Mb))
