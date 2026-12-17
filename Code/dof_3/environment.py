@@ -112,7 +112,9 @@ def isothermal_layer_temperature(Z: int | float | np.number) -> float :
     """Compute the temperature for the isothermal layer (86-91km)."""
     # Checking
     check.check_type([Z], (int, float, np.number))
-    check.check_interval([Z], [[env_const.table_5[0][0], env_const.table_5[1][0]]])
+    check.check_interval(
+        [Z], [[env_const.table_5[0][0], env_const.table_5[1][0]]]
+        )
 
     # T7 = TM7 * M / Mo, Mo = 0.999579, see the documentation
     return env_const.molecular_scale_temperature[-1] * 0.999579
@@ -135,7 +137,9 @@ def ellipse_layer_temperature(
     """
     # Checking
     check.check_type([Z], (int, float, np.number))
-    check.check_interval([Z], [[env_const.table_5[1][0], env_const.table_5[2][0]]])
+    check.check_interval(
+        [Z], [[env_const.table_5[1][0], env_const.table_5[2][0]]]
+        )
 
     return env_const.Tc + env_const.A * \
            (1 - ((Z - env_const.table_5[1][0]) / env_const.a)**2)**0.5
@@ -158,7 +162,9 @@ def positive_gradient_temperature(
     """
     # Checking
     check.check_type([Z], (int, float, np.number))
-    check.check_interval([Z], [[env_const.table_5[2][0], env_const.table_5[3][0]]])
+    check.check_interval(
+        [Z], [[env_const.table_5[2][0], env_const.table_5[3][0]]]
+        )
 
     # Variables
     Z9 = env_const.table_5[2][0]
@@ -247,9 +253,10 @@ def pressure_86km(
         ) -> int | float | np.number:
     """Compute the pressure for geometric height between 0 and 86 km.
 
-    The formula use geopotential height but the argument of the function is the
-    geometric height so a conversion is made. Two formulas are used, one when
-    the molecular scale temperature gradient is equal to zero and one when it is not.
+    The formula use geopotential height but the argument of the function is
+    the geometric height so a conversion is made. Two formulas are used,
+    one when the molecular scale temperature gradient is equal to zero and
+    one when it is not.
 
     Args:
         Z: Geometric altitude in meters.
@@ -276,7 +283,8 @@ def pressure_86km(
 
         # Matching the layer at which stands H
         lower_bound = list_keys[index]
-        # Molecular scale temperature gradient, it helps choosing the right formula
+        # Molecular scale temperature gradient
+        # It helps choosing the right formula
         L_Mb = env_const.geopotential_heights[lower_bound]
 
         if lower_bound <= H:
@@ -293,5 +301,6 @@ def pressure_86km(
 
             # Second formula (33b)
             else:
-                return P_b * np.exp(-env_const.g_o_prime * env_const.M_o * (H - H_b)\
-                       / (env_const.gas_R * T_Mb))
+                return P_b \
+                    * np.exp(-env_const.g_o_prime * env_const.M_o \
+                             * (H - H_b) / (env_const.gas_R * T_Mb))
