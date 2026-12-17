@@ -58,6 +58,21 @@ beta = 1.458E-6 # kg/(s*m*K^0.5), dynamic viscosity constant
 gamma = 1.400 # dimensionless, ratio of specific heat of air
 sigma = 3.65E-10 # m, mean effective collision diameter of molecules
 
+# Reference levels of the four segments of the temperature-height profile
+# between 86 and 1000km (Table 5)
+table_5 = [
+    [86000, 0.0],    # Z7 (m) L_k7 (K/m)
+    [91000, None],   # Z8 (m)
+    [110000, 0.012], # Z9 (m) L_k9 (K/m)
+    [120000, None],  # Z10 (m)
+    [500000, None],  # Z11 (m)
+    [1000000, None]  # Z12 (m)
+]
+
+#=======================
+#      TEMPERATURE
+#=======================
+
 # Tmb
 molecular_scale_temperature = [
     288.15,  # Tm0 (K)
@@ -68,17 +83,6 @@ molecular_scale_temperature = [
     270.65,  # Tm5 (K)
     214.65,  # Tm6 (K)
     186.946  # Tm7 (K)
-]
-
-# Reference levels of the four segments of the temperature-height profile
-# between 86 and 1000km (Table 5)
-table_5 = [
-    [86000, 0.0],    # Z7 (m) L_k7 (K/m)
-    [91000, None],   # Z8 (m)
-    [110000, 0.012], # Z9 (m) L_k9 (K/m)
-    [120000, None],  # Z10 (m)
-    [500000, None],  # Z11 (m)
-    [1000000, None]  # Z12 (m)
 ]
 
 # Constants for the ellipse temperature layer
@@ -93,3 +97,18 @@ T9 = 240.0 # K
 lambda_exptemp = 0.00001875 # L_k9 / (T_inf - T_10) = 0.012 / (1000 - 360)
 T10 = 360.0     # K
 T_inf = 1000.0  # K
+
+#=======================
+#       PRESSURE
+#=======================
+
+P_b = [
+    101325.0, # P0 (N/m²)
+    22632.06397346291,  # P1 (N/m²)
+    5474.8886696777745, # P2 (N/m²)
+    868.0186847552279,  # P3 (N/m²)
+    110.90630555496608, # P4 (N/m²)
+    66.93887311868738,  # P5 (N/m²)
+    3.956420428040732   # P6 (N/m²)
+]
+M_o = 28.9644 # Average molar mass of air at sea level (kg/kmol)
