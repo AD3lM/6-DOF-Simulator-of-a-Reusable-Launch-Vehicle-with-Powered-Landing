@@ -202,6 +202,42 @@ EDDY_FUNCTIONS = [
     ("_eddy_coeff_diff", 86000.0, 1000000.0),
 ]
 
+# (Z geometric in m, n(N2) in m^-3) read in the Table VIII of the US76
+# (pages 210 to 215), given with four significant digits.
+TABLE_N2 = [
+    (86000.0, 1.130e20),
+    (87000.0, 9.456e19),
+    (88000.0, 7.915e19),
+    (90000.0, 5.547e19),
+    (92000.0, 3.886e19),
+    (95000.0, 2.268e19),
+    (100000.0, 9.210e18),
+    (105000.0, 3.883e18),
+    (110000.0, 1.641e18),
+    (115000.0, 7.254e17),
+    (120000.0, 3.726e17),
+    (130000.0, 1.326e17),
+    (140000.0, 6.009e16),
+    (150000.0, 3.124e16),
+    (160000.0, 1.774e16),
+    (170000.0, 1.070e16),
+    (180000.0, 6.740e15),
+    (190000.0, 4.385e15),
+    (200000.0, 2.925e15),
+    (250000.0, 4.826e14),
+    (300000.0, 9.593e13),
+    (400000.0, 4.669e12),
+    (500000.0, 2.592e11),
+    (600000.0, 1.575e10),
+    (700000.0, 1.038e9),
+    (800000.0, 7.377e7),
+    (900000.0, 5.641e6),
+    (1000000.0, 4.626e5),
+]
+
+# n(N2) at 86 km, Table 9 (m^-3).
+N2_AT_86_KM = 1.129794e20
+
 # (Z geometric in m, g in m/s²) as tabulated in the US76.
 TABLE_GRAVITY = [
     (0.0, 9.80665),
@@ -1145,3 +1181,115 @@ def test_eddy_wrong_type_raises(name, low, high, bad):
     """Only a single real number is accepted."""
     with pytest.raises(TypeError):
         getattr(env, name)(bad)
+
+# number_density_N2
+
+@pytest.mark.parametrize(("z", "expected"), TABLE_N2)
+def test_n2_against_us76_table(z, expected):
+    """N2 matches the Table VIII, rounded to four significant digits."""
+    assert env.number_density_N2(z) == pytest.approx(expected, rel=1e-3)
+
+
+def test_n2_at_86_km_is_the_boundary_value():
+    """The integral is zero at 86 km: n is the value of the Table 9."""
+    assert env.number_density_N2(86000.0) == pytest.approx(
+        N2_AT_86_KM, rel=1e-12)
+
+
+def test_n2_just_above_86_km_is_continuous():
+    """No jump of n at the bottom of the model."""
+    assert env.number_density_N2(86000.001) == pytest.approx(
+        N2_AT_86_KM, rel=1e-5)
+
+
+def test_n2_is_decreasing_and_positive():
+    """N2 strictly decreases from 86 to 1000 km."""
+    values = [env.number_density_N2(z)
+              for z in np.linspace(86000.0, 1000000.0, 60)]
+    assert all(a > b for a, b in zip(values, values[1:], strict=False))
+    assert min(values) > 0
+
+
+@pytest.mark.parametrize("z", [90000.0, 95000.0, 105000.0, 120000.0,
+                               300000.0, 700000.0])
+def test_n2_satisfies_the_differential_equation(z):
+    """Equation 38: d ln(n * T) / dZ = -M * g / (R* * T).
+
+    M is the sea-level molecular weight up to 100 km, and the molecular
+    weight of N2 above.
+    """
+    step = 100.0
+    low, high = z - step, z + step
+    slope = (np.log(env.number_density_N2(high) * env.temperature_us76(high))
+             - np.log(env.number_density_N2(low)
+                      * env.temperature_us76(low))) / (2 * step)
+    mass = 28.9644 if z <= 100000.0 else 28.0134
+    expected = -(mass * env._gravitational_acceleration(z)
+                 / (8314.32 * env.temperature_us76(z)))
+    assert slope == pytest.approx(expected, rel=1e-3)
+
+
+def test_n2_is_continuous_at_100_km():
+    """M changes at 100 km, but the integral stays continuous."""
+    below = env.number_density_N2(100000.0 - 1e-3)
+    above = env.number_density_N2(100000.0 + 1e-3)
+    assert below == pytest.approx(above, rel=1e-6)
+
+
+def test_n2_slope_changes_with_the_molecular_weight_at_100_km():
+    """The slope of ln(n * T) changes by M0 / M(N2) across 100 km."""
+    step = 500.0
+
+    def slope(z):
+        return (np.log(env.number_density_N2(z + step)
+                       * env.temperature_us76(z + step))
+                - np.log(env.number_density_N2(z - step)
+                         * env.temperature_us76(z - step))) / (2 * step)
+
+    def g_over_rt(z):
+        return (env._gravitational_acceleration(z)
+                / (8314.32 * env.temperature_us76(z)))
+
+    assert -slope(98000.0) / g_over_rt(98000.0) == pytest.approx(
+        28.9644, rel=2e-3)
+    assert -slope(102000.0) / g_over_rt(102000.0) == pytest.approx(
+        28.0134, rel=2e-3)
+
+
+@pytest.mark.parametrize("value", [90000, np.float64(90000.0),
+                                   np.float32(90000.0), np.int64(90000)])
+def test_n2_accepted_number_types(value):
+    """int, float and numpy numbers give the same result."""
+    assert env.number_density_N2(value) == pytest.approx(
+        env.number_density_N2(90000.0), rel=1e-9)
+
+
+def test_n2_constants_are_not_modified():
+    """Calling the function does not alter the constant tables."""
+    table_9 = list(env.env_const.table_9)
+    table_5 = [list(row) for row in env.env_const.table_5]
+    env.number_density_N2(150000.0)
+    assert env.env_const.table_9 == table_9
+    assert [list(row) for row in env.env_const.table_5] == table_5
+
+
+@pytest.mark.parametrize("bad", [*INVALID_TYPES, None, np.array([1.0])])
+def test_n2_wrong_type_raises(bad):
+    """Only a single real number is accepted."""
+    with pytest.raises(TypeError):
+        env.number_density_N2(bad)
+
+
+@pytest.mark.parametrize("outside", [-1.0, 0.0, 85999.9, 1000000.1, 1e9,
+                                     np.inf])
+def test_n2_out_of_interval_raises(outside):
+    """Below 86 km or above 1000 km."""
+    with pytest.raises(ValueError, match="interval"):
+        env.number_density_N2(outside)
+
+
+@pytest.mark.parametrize("nan", NAN_VALUES)
+def test_n2_nan_raises(nan):
+    """A nan altitude is refused."""
+    with pytest.raises(ValueError, match="nan"):
+        env.number_density_N2(nan)
