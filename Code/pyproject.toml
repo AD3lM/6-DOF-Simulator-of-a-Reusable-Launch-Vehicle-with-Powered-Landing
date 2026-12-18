@@ -4,7 +4,8 @@ version = "1.0.0"
 requires-python = ">=3.15"
 dependencies = [
      "numpy",
-     "scipy"
+     "scipy",
+     "matplotlib"
 ]
 
 [project.optional-dependencies]
@@ -28,3 +29,6 @@ source = ["tools"]
 show_missing = true
 fail_under = 90
 include_namespace_packages = true
+
+[tool.setuptools]
+packages = ["dof_3", "tools", "measurements"]
