@@ -476,6 +476,86 @@ def _temperature_gradient(
         if upper_bound_height >= Z:
             return matching_function(Z)   
 
+def _eddy_coeff_region_a(Z: int | float | np.number) -> int:
+    """eddy-diffusion coefficient between 86 and 95km, in m²/s"""
+    # Checking
+    check.check_type([Z], (int, float, np.number))
+    check.check_interval([Z], [
+        [env_const.eddy_diff_coef_regions[0], 
+         np.nextafter(env_const.eddy_diff_coef_regions[1], 
+                      env_const.eddy_diff_coef_regions[1] - 1)]
+        ])
+    return 1200
+
+def _eddy_coeff_region_b(
+        Z: int | float | np.number
+        ) -> int | float | np.number:
+    """eddy-diffusion coefficient between 95 and 115km, in m²/s"""
+    # Checking
+    check.check_type([Z], (int, float, np.number))
+    check.check_interval([Z], [
+        [env_const.eddy_diff_coef_regions[1], 
+         np.nextafter(env_const.eddy_diff_coef_regions[2], 
+                      env_const.eddy_diff_coef_regions[2] - 1)]
+        ])
+
+    # Variable
+    K7 = 1200
+
+    return K7 * np.exp(1 - 400000000 / (400000000 - (Z - 95000)**2))
+
+def _eddy_coeff_region_c(Z: int | float | np.number) -> int:
+    """eddy-diffusion coefficient between 115 and 1000km, in m²/s"""
+    # Checking
+    check.check_type([Z], (int, float, np.number))
+    check.check_interval([Z], [
+        [env_const.eddy_diff_coef_regions[2], 
+         np.nextafter(env_const.eddy_diff_coef_regions[3], 
+                      env_const.eddy_diff_coef_regions[3] - 1)]
+        ])
+
+    return 0
+
+# Upper bound: function associated
+REGIONS_EDDY = {
+    env_const.eddy_diff_coef_regions[1]: _eddy_coeff_region_a,
+    env_const.eddy_diff_coef_regions[2]: _eddy_coeff_region_b,
+    env_const.eddy_diff_coef_regions[3]: _eddy_coeff_region_c
+}
+
+def _eddy_coeff_diff(
+        Z: int | float | np.number
+        ) -> int | float | np.number:
+    """Compute the height-dependent, eddy-diffusion coefficient (86-1000km)
+    
+    The eddy-diffusion coefficient has three different formulas for its 
+    three different regions : 
+    region A -> 86-95km; region B -> 95-115km; region C -> 115-1000km.
+
+    Args:
+        Z: Geometric altitude in meters.
+
+    Returns:
+        The eddy-diffusion coefficient in m²/s
+
+    Raises:
+        ValueError: Z is out of its interval.
+        TypeError: If Z is not an int, a float or a np.number.
+    """
+    # Checking
+    check.check_type([Z], (int, float, np.number))
+    check.check_interval([Z], [
+        [env_const.eddy_diff_coef_regions[0], 
+         np.nextafter(env_const.eddy_diff_coef_regions[3], 
+                      env_const.eddy_diff_coef_regions[3] - 1)]
+        ])
+
+    # Calling the function matching the geometric height
+    for upper_bound_height, matching_function \
+    in REGIONS_EDDY.items():
+        if upper_bound_height > Z:
+            return matching_function(Z)  
+
 def _nu_i_Di_K():
     """Implement the 37 equation
     
@@ -488,9 +568,6 @@ def _nu_i_Di_K():
         - wi : given
         - Z : parameter
     """
-
-def _K():
-    """Implement 7a;b;c equations"""
 
 def _Di():
     """Implement the 8 equation
