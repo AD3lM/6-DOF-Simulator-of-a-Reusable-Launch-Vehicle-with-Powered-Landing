@@ -8,6 +8,8 @@ Description: Testing all of the functions for the environment
 """
 
 # Libraries
+import warnings
+
 import numpy as np
 import pytest
 
@@ -173,6 +175,31 @@ GRADIENT_DISPATCH = [
 GRADIENT_CHECK_POINTS = [
     88000.0, 95000.0, 100000.0, 105000.0, 109000.0, 115000.0,
     130000.0, 150000.0, 300000.0, 600000.0, 999000.0,
+]
+
+# (Z geometric in m, K in m²/s), equations 7a to 7c (Z in km in 7b).
+EDDY_VALUES = [
+    (86000.0, 1200.0),
+    (90000.0, 1200.0),
+    (95000.0, 1200.0),
+    (96000.0, 1196.9962),
+    (100000.0, 1122.6084),
+    (105000.0, 859.8376),
+    (110000.0, 331.7437),
+    (112000.0, 88.8077),
+    (114000.0, 0.1146),
+    (115000.0, 0.0),
+    (120000.0, 0.0),
+    (500000.0, 0.0),
+    (999999.0, 0.0),
+]
+
+# (name of the function, lower limit, upper limit) of each K region in Z.
+EDDY_FUNCTIONS = [
+    ("_eddy_coeff_region_a", 86000.0, 95000.0),
+    ("_eddy_coeff_region_b", 95000.0, 115000.0),
+    ("_eddy_coeff_region_c", 115000.0, 1000000.0),
+    ("_eddy_coeff_diff", 86000.0, 1000000.0),
 ]
 
 # (Z geometric in m, g in m/s²) as tabulated in the US76.
@@ -976,6 +1003,138 @@ def test_gradient_nan_raises(name, low, high, nan):
 @pytest.mark.parametrize(("name", "low", "high"), GRADIENT_FUNCTIONS)
 @pytest.mark.parametrize("bad", [*INVALID_TYPES, None, np.array([1.0])])
 def test_gradient_wrong_type_raises(name, low, high, bad):
+    """Only a single real number is accepted."""
+    with pytest.raises(TypeError):
+        getattr(env, name)(bad)
+
+# _eddy_coeff_diff and others
+
+@pytest.mark.parametrize(("z", "expected"), EDDY_VALUES)
+def test_eddy_coefficient_values(z, expected):
+    """K matches equations 7a, 7b and 7c on the whole model."""
+    assert env._eddy_coeff_diff(z) == pytest.approx(expected, abs=1e-3)
+
+
+@pytest.mark.parametrize("z", [86000.0, 90000.0, 94999.0])
+def test_eddy_region_a_is_constant(z):
+    """Equation 7a: K = 1.2e2 m²/s for 86 <= Z < 95 km."""
+    assert env._eddy_coeff_region_a(z) == 1200
+
+
+@pytest.mark.parametrize(("z", "expected"), EDDY_VALUES[2:9])
+def test_eddy_region_b_values(z, expected):
+    """Equation 7b: the altitude is expressed in km in the formula."""
+    assert env._eddy_coeff_region_b(z) == pytest.approx(expected, abs=1e-3)
+
+
+def test_eddy_region_b_formula():
+    """K = K7 * exp(1 - 400 / (400 - (Z - 95)^2)), Z in km."""
+    z = 103000.0
+    km = z / 1000
+    expected = 1200 * np.exp(1 - 400 / (400 - (km - 95) ** 2))
+    assert env._eddy_coeff_region_b(z) == pytest.approx(expected, rel=1e-12)
+
+
+def test_eddy_coefficient_reaches_zero_at_115_km_without_warning():
+    """K is zero at 115 km, where the formula of the region B diverges."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert env._eddy_coeff_diff(115000.0) == 0.0
+
+
+def test_eddy_region_b_just_below_115_km_is_tiny():
+    """K tends to zero, with no warning, right before 115 km."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        value = env._eddy_coeff_region_b(np.nextafter(115000.0, 0.0))
+    assert 0.0 <= value < 1e-3
+
+
+@pytest.mark.parametrize("z", [115000.0, 300000.0, 999999.0])
+def test_eddy_region_c_is_zero(z):
+    """Equation 7c: no eddy diffusion for 115 <= Z < 1000 km."""
+    assert env._eddy_coeff_region_c(z) == 0
+
+
+def test_eddy_coefficient_at_the_region_boundaries_is_continuous():
+    """K is continuous at 95 and at 115 km."""
+    for boundary in (95000.0, 115000.0):
+        below = env._eddy_coeff_diff(boundary - 1e-6)
+        above = env._eddy_coeff_diff(boundary + 1e-6)
+        assert below == pytest.approx(above, abs=1e-3)
+
+
+def test_eddy_coefficient_is_decreasing_and_never_negative():
+    """K never increases with the altitude, and is never negative."""
+    values = [env._eddy_coeff_diff(z)
+              for z in np.linspace(86000.0, 1000000.0, 3000,
+                                   endpoint=False)]
+    assert all(a >= b for a, b in zip(values, values[1:], strict=False))
+    assert min(values) >= 0.0
+
+
+@pytest.mark.parametrize(("name", "low", "high"), EDDY_FUNCTIONS)
+def test_eddy_upper_bound_is_excluded(name, low, high):
+    """The regions of the US76 are half-open: Z is below the upper bound."""
+    with pytest.raises(ValueError, match="interval"):
+        getattr(env, name)(high)
+
+
+@pytest.mark.parametrize(("name", "low", "high"), EDDY_FUNCTIONS)
+def test_eddy_lower_bound_is_included(name, low, high):
+    """The lower bound of each region is accepted."""
+    assert np.isfinite(getattr(env, name)(low))
+
+
+def test_eddy_coefficient_is_smooth_at_95_km():
+    """The slope of K is zero at 95 km, where the formula is at a maximum."""
+    step = 1.0
+    slope = (env._eddy_coeff_diff(95000.0 + step)
+             - env._eddy_coeff_diff(95000.0)) / step
+    assert slope == pytest.approx(0.0, abs=1e-3)
+
+
+@pytest.mark.parametrize(("z", "name"), [
+    (90000.0, "_eddy_coeff_region_a"),
+    (105000.0, "_eddy_coeff_region_b"),
+    (500000.0, "_eddy_coeff_region_c"),
+])
+def test_eddy_coefficient_calls_the_right_region(z, name):
+    """The result is the one of the region containing Z."""
+    assert env._eddy_coeff_diff(z) == getattr(env, name)(z)
+
+
+@pytest.mark.parametrize(("name", "low", "high"), EDDY_FUNCTIONS)
+def test_eddy_accepted_number_types(name, low, high):
+    """int, float and numpy numbers give the same result."""
+    function = getattr(env, name)
+    middle = (low + high) / 2
+    expected = function(middle)
+    for value in (int(middle), np.float64(middle), np.float32(middle),
+                  np.int64(middle)):
+        assert function(value) == pytest.approx(expected, rel=1e-6)
+
+
+@pytest.mark.parametrize(("name", "low", "high"), EDDY_FUNCTIONS)
+def test_eddy_out_of_interval_raises(name, low, high):
+    """An altitude outside of the function range is refused."""
+    function = getattr(env, name)
+    for outside in (-1.0, 0.0, low - 0.1, high + 0.1, np.inf):
+        with pytest.raises(ValueError, match="interval"):
+            function(outside)
+
+
+@pytest.mark.parametrize(("name", "low", "high"), EDDY_FUNCTIONS)
+@pytest.mark.parametrize("nan", NAN_VALUES)
+def test_eddy_nan_raises(name, low, high, nan):
+    """A nan altitude is refused."""
+    with pytest.raises(ValueError, match="nan"):
+        getattr(env, name)(nan)
+
+
+@pytest.mark.parametrize(("name", "low", "high"), EDDY_FUNCTIONS)
+@pytest.mark.parametrize("bad", [*INVALID_TYPES, None, np.array([1.0])])
+def test_eddy_wrong_type_raises(name, low, high, bad):
     """Only a single real number is accepted."""
     with pytest.raises(TypeError):
         getattr(env, name)(bad)
