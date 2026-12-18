@@ -104,3 +104,19 @@ def check_interval(elements: list, intervals: list) -> None:
             raise ValueError("The element value is out of its interval"
                              f" : {element} not in [{interval[0]}; "
                              f"{interval[1]}]. If not, then it is a nan")
+
+def check_greaterthan(
+        A: int | float | np.number, 
+        B: int | float | np.number
+        ) -> None:
+    """Check if A is greater than B."""
+    if B > A:
+        raise ValueError(f"The element {A} is not greater than element {B}")
+
+def check_notequalto(
+        A: int | float | np.number, 
+        B: int | float | np.number
+        ) -> None:
+    """Check if A not equal to B."""
+    if A == B:
+        raise ValueError(f"The element {A} is equal to element {B}")
