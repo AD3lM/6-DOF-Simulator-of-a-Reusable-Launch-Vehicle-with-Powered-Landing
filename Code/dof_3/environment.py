@@ -564,7 +564,29 @@ def _eddy_coeff_diff(
 def number_density_N2(
         Z: int | float | np.number
         ) -> int | float | np.number:
-    """"""
+    """Compute the number density of N2.
+    
+    It implements the precise formula written in the US76 standard for N2.
+    This function can be really long to compute for the whole simulation 
+    so it will stand as a reference. The idea is to use this really 
+    accurate but slow function to create a grid of number densities 
+    for N2 from 86 to 1000km so we can use it as a reference to 
+    interpolate values during the simulation. 
+
+    Args:
+        Z: Geometric altitude in meters.
+
+    Returns:
+        The number density in m^-3
+
+    Raises:
+        ValueError: Z is out of its interval.
+        TypeError: If Z is not an int, a float or a np.number.
+    """
+    # Checking
+    check.check_type([Z], (int, float, np.number))
+    check.check_interval([Z], [[env_const.table_5[0][0], 
+                               env_const.table_5[5][0]]])
 
     # Function to integrate
     def integrand(x, Rstar):
@@ -583,6 +605,10 @@ def number_density_N2(
     integral_z = integrate.quad(integrand, Z7, Z, args=(Rstar,), points=[100000])
 
     return nb_dens_N2_7 * (T7 / T) * np.exp(-integral_z[0])
+
+# TODO: once the interpolation for N2 as been implemented, compare it 
+# with the accurate function to see the discrepency between the two 
+# based on the time execution and the precision.
 
 def _nu_i_Di_K():
     """Implement the 37 equation
