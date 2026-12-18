@@ -13,6 +13,7 @@ from types import NoneType
 from collections.abc import Callable
 
 import numpy as np
+import scipy.integrate as integrate
 
 import dof_3.constants as env_const
 import tools.checking as check
@@ -239,6 +240,10 @@ def temperature_us76(
     # Checking
     check.check_type([Z], (int, float, np.number))
     check.check_interval([Z], [[0, env_const.table_5[5][0]]])
+
+    # Exception : Z = 86000m, we return T7
+    if Z == 86000:
+        return _isothermal_layer_temperature(Z)
 
     # Calling the function matching the geometric height
     for upper_bound_height, matching_function in LAYERS_TEMPERATURE.items():
@@ -555,6 +560,29 @@ def _eddy_coeff_diff(
     in REGIONS_EDDY.items():
         if upper_bound_height > Z:
             return matching_function(Z)  
+
+def number_density_N2(
+        Z: int | float | np.number
+        ) -> int | float | np.number:
+    """"""
+
+    # Function to integrate
+    def integrand(x, Rstar):
+        g = _gravitational_acceleration(x)
+        T = temperature_us76(x)
+        M = env_const.M_o if x <= 100000 else env_const.M_N2
+        return (M * g / (Rstar * T))
+
+    # Variables
+    nb_dens_N2_7 = env_const.table_9[0]
+    Z7 = env_const.table_5[0][0]
+    T7 = _isothermal_layer_temperature(Z7)
+    Rstar = env_const.gas_R
+    T = temperature_us76(Z)
+    
+    integral_z = integrate.quad(integrand, Z7, Z, args=(Rstar,), points=[100000])
+
+    return nb_dens_N2_7 * (T7 / T) * np.exp(-integral_z[0])
 
 def _nu_i_Di_K():
     """Implement the 37 equation
