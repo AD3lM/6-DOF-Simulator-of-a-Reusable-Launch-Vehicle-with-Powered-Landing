@@ -686,20 +686,27 @@ def test_us76_temperature_is_continuous_above_86_km(boundary):
     assert below == pytest.approx(above, abs=1e-3)
 
 
-def test_us76_temperature_jump_at_86_km():
+def test_us76_temperature_jump_below_86_km():
     """T_M becomes T at 86 km: the M / M0 correction gives a small jump.
 
     The correction between 80 and 86 km is neglected.
     """
-    below = env.temperature_us76(86000.0)
-    above = env.temperature_us76(86000.001)
-    assert below - above == pytest.approx(0.079, abs=1e-3)
+    below = env.temperature_us76(np.nextafter(86000.0, 0.0))
+    above = env.temperature_us76(86000.0)
+    assert below - above == pytest.approx(0.0786, abs=1e-3)
 
 
-def test_us76_temperature_boundary_belongs_to_the_lower_layer():
-    """At 86 km exactly, the molecular scale temperature is returned."""
-    assert env.temperature_us76(86000.0) == env._molecular_scale_temperature(
+def test_us76_temperature_at_86_km_is_the_kinetic_temperature():
+    """At 86 km exactly, T7 is returned, as the kinetic layer starts there."""
+    assert env.temperature_us76(86000.0) == pytest.approx(
+        T_ISOTHERMAL, abs=1e-4)
+    assert env.temperature_us76(86000.0) == env._isothermal_layer_temperature(
         86000.0)
+
+
+def test_us76_temperature_is_constant_just_above_86_km():
+    """T stays at T7 from 86 km on, with no jump."""
+    assert env.temperature_us76(86000.001) == env.temperature_us76(86000.0)
 
 
 @pytest.mark.parametrize("z", [0.0, 1000000.0])
