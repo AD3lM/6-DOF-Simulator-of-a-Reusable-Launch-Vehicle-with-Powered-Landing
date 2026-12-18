@@ -602,9 +602,78 @@ def number_density_N2(
     Rstar = env_const.gas_R
     T = temperature_us76(Z)
     
-    integral_z = integrate.quad(integrand, Z7, Z, args=(Rstar,), points=[100000])
+    integral_z = integrate.quad(integrand, Z7, Z, args=(Rstar,), 
+                                points=[100000])
 
     return nb_dens_N2_7 * (T7 / T) * np.exp(-integral_z[0])
+
+def grid_number_density_N2(
+        lower_bound: int | float | np.number,
+        upper_bound: int | float | np.number,
+        step: int | float | np.number,
+        ) -> np.ndarray:
+    """Create the number density grid for N2.
+    
+    This will compute several number density of N2 for different altitude 
+    and save it in a array of arrays. This is a one time function use to 
+    compute number density of N2 at any heights faster than the accurate 
+    but slow number_density_N2 function.
+    This implementation is explicit but suboptimal because it computes 
+    multiple times the same integrals. Since it is a one time function, 
+    this is not important.
+
+    Args:
+        lower_bound: the starting height in meters at which we compute the 
+        N2 number density.
+        upper_bound: the ending height in meters at which we compute the 
+        N2 number density.
+        step: the step between two heights, in meters.
+
+    Returns:
+        The grid of number of density in m^-3, for different heights.
+        [
+            [height 1, number density 1],
+            [height 2, number density 2],
+            [height 3, number density 3]
+            ...
+        ].
+        The last step can be lesser than the previous ones.
+
+    Raises:
+        ValueError: If any of the following occur:
+            * The lower bound is out of its interval.
+            * The upper bound is out of its interval.
+            * The step is out of its interval.
+            * The lower bound is greater than the upper bound.
+            * The lower bound is equal to the upper bound.
+        TypeError: If any of the following occur:
+            * The lower bound is not an int, float or a np.number.
+            * The upper bound is not an int, float or a np.number.
+            * The step is not an int, float or a np.number.
+    """
+    # Checkings
+    check.check_type([lower_bound, upper_bound, step], 
+                     (int, float, np.number)) 
+    check.check_interval(
+        [lower_bound, upper_bound], 
+        [[env_const.table_5[0][0], env_const.table_5[5][0]] 
+         for _ in range(2)]
+    )
+    check.check_interval([step], 
+            [[1, 
+            env_const.table_5[5][0] - env_const.table_5[0][0]]]
+        )
+    check.check_greaterthan(upper_bound, lower_bound)
+    check.check_notequalto(upper_bound, lower_bound)
+
+    grid = []
+    heights = np.arange(lower_bound, upper_bound, step)
+    for height in heights:
+        grid.append([height, number_density_N2(height)])
+    
+    grid.append([upper_bound, number_density_N2(upper_bound)])
+
+    return np.array(grid)
 
 # TODO: once the interpolation for N2 as been implemented, compare it 
 # with the accurate function to see the discrepency between the two 
