@@ -112,3 +112,9 @@ P_b = [
     3.956420428040732   # P6 (N/m²)
 ]
 M_o = 28.9644 # Average molar mass of air at sea level (kg/kmol)
+eddy_diff_coef_regions = [
+    86000,  # meters
+    95000,  # meters
+    115000, # meters
+    1000000 # meters
+]
