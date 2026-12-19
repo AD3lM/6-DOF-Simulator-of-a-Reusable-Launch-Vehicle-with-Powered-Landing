@@ -235,7 +235,18 @@ TABLE_N2 = [
     (1000000.0, 4.626e5),
 ]
 
-# (lower bound, upper bound, step) of small N2 grids, in m.
+# (lower bound, upper bound, step) of small N2 grids, in m. The heights
+# given to the function are np.arange(lower, upper, step) and the upper
+# bound.
+# Heights of irregular N2 grids (steps of different lengths), in m.
+IRREGULAR_GRIDS = [
+    [86000.0, 86100.0, 86500.0, 87500.0, 88000.0],
+    [90000.0, 95000.0, 99000.0, 100000.0, 101000.0, 110000.0, 130000.0],
+]
+
+# (lower bound, upper bound, step) of small N2 grids, in m. The heights
+# given to the function are np.arange(lower, upper, step) and the upper
+# bound.
 GRID_CASES = [
     (86000, 88000, 500),      # the step divides the interval
     (86000, 88000, 700),      # the last step is shorter
@@ -1304,17 +1315,29 @@ def test_n2_nan_raises(nan):
         env.number_density_N2(nan)
 
 # grid_number_density_N2
-
-
-def n2_grid(*args):
-    """Grid computed once per set of arguments, as it is slow."""
-    key = tuple(args)
-    if key not in N2_GRIDS:
-        N2_GRIDS[key] = env.grid_number_density_N2(*args)
-    return N2_GRIDS[key]
+# The function receives the heights of the grid in an array, which can
+# have steps of different lengths.
 
 
 N2_GRIDS = {}
+
+
+def n2_grid_from(heights):
+    """Grid computed once per array of heights, as it is slow."""
+    key = tuple(heights)
+    if key not in N2_GRIDS:
+        N2_GRIDS[key] = env.grid_number_density_N2(np.array(heights))
+    return N2_GRIDS[key]
+
+
+def n2_heights(lower, upper, step):
+    """Regular heights from lower to upper (the last step can be shorter)."""
+    return np.append(np.arange(lower, upper, step), upper)
+
+
+def n2_grid(lower, upper, step):
+    """Grid of regular steps."""
+    return n2_grid_from(n2_heights(lower, upper, step))
 
 
 @pytest.mark.parametrize(("lower", "upper", "step"), GRID_CASES)
@@ -1328,18 +1351,20 @@ def test_n2_grid_is_an_array_of_two_columns(lower, upper, step):
 
 
 @pytest.mark.parametrize(("lower", "upper", "step"), GRID_CASES)
-def test_n2_grid_number_of_rows(lower, upper, step):
-    """One row per step, plus the upper bound."""
+def test_n2_grid_has_one_row_per_given_height(lower, upper, step):
+    """The first column is exactly the given heights."""
+    heights = n2_heights(lower, upper, step)
     grid = n2_grid(lower, upper, step)
-    assert grid.shape[0] == int(np.ceil((upper - lower) / step)) + 1
+    assert grid.shape[0] == len(heights)
+    assert grid[:, 0] == pytest.approx(heights)
 
 
-@pytest.mark.parametrize(("lower", "upper", "step"), GRID_CASES)
-def test_n2_grid_bounds(lower, upper, step):
-    """The grid starts at the lower bound and ends at the upper bound."""
-    grid = n2_grid(lower, upper, step)
-    assert grid[0, 0] == lower
-    assert grid[-1, 0] == upper
+@pytest.mark.parametrize("heights", IRREGULAR_GRIDS)
+def test_n2_grid_irregular_steps_are_kept(heights):
+    """Steps of different lengths give rows at exactly those heights."""
+    grid = n2_grid_from(heights)
+    assert grid[:, 0] == pytest.approx(heights)
+    assert not np.allclose(np.diff(grid[:, 0]), np.diff(grid[:, 0])[0])
 
 
 @pytest.mark.parametrize(("lower", "upper", "step"), GRID_CASES)
@@ -1349,26 +1374,10 @@ def test_n2_grid_heights_are_strictly_increasing(lower, upper, step):
     assert np.all(np.diff(heights) > 0)
 
 
-@pytest.mark.parametrize(("lower", "upper", "step"), GRID_CASES)
-def test_n2_grid_steps(lower, upper, step):
-    """All the steps are equal, except the last one which can be shorter."""
-    heights = n2_grid(lower, upper, step)[:, 0]
-    steps = np.diff(heights)
-    assert steps[:-1] == pytest.approx(step, abs=1e-9)
-    assert 0 < steps[-1] <= step + 1e-9
-
-
 def test_n2_grid_last_step_is_shorter_when_the_step_does_not_divide():
     """86000 to 88000 with 700 m: 700, 700, then 600."""
     steps = np.diff(n2_grid(86000, 88000, 700)[:, 0])
     assert steps == pytest.approx([700.0, 700.0, 600.0])
-
-
-def test_n2_grid_has_no_duplicate_when_the_step_divides_the_interval():
-    """86000 to 88000 with 500 m: the upper bound is not repeated."""
-    heights = n2_grid(86000, 88000, 500)[:, 0]
-    assert heights == pytest.approx([86000.0, 86500.0, 87000.0,
-                                     87500.0, 88000.0])
 
 
 @pytest.mark.parametrize(("lower", "upper", "step"), GRID_CASES)
@@ -1376,6 +1385,14 @@ def test_n2_grid_densities_are_the_ones_of_the_reference_function(
         lower, upper, step):
     """Each row is the number density of N2 at its height."""
     for height, density in n2_grid(lower, upper, step):
+        assert density == pytest.approx(
+            env.number_density_N2(height), rel=1e-12)
+
+
+@pytest.mark.parametrize("heights", IRREGULAR_GRIDS)
+def test_n2_grid_irregular_densities_are_the_reference_ones(heights):
+    """Irregular grids also hold the reference densities."""
+    for height, density in n2_grid_from(heights):
         assert density == pytest.approx(
             env.number_density_N2(height), rel=1e-12)
 
@@ -1398,9 +1415,12 @@ def test_n2_grid_matches_the_us76_table_at_tabulated_heights():
     """The Table VIII heights are on the grid and match its values."""
     grid = n2_grid(86000, 88000, 500)
     expected = {86000.0: 1.130e20, 87000.0: 9.456e19, 88000.0: 7.915e19}
+    found = 0
     for height, density in grid:
         if height in expected:
+            found += 1
             assert density == pytest.approx(expected[height], rel=1e-3)
+    assert found == len(expected)
 
 
 def test_n2_grid_interpolation_matches_the_reference_function():
@@ -1425,76 +1445,96 @@ def test_n2_grid_across_100_km_has_the_two_molecular_weights():
     assert abs(slopes[0]) > abs(slopes[-1]) * 0.9
 
 
-@pytest.mark.parametrize("lower", [86000, 86000.0, np.int64(86000),
-                                   np.float64(86000.0)])
-def test_n2_grid_accepted_number_types(lower):
-    """int, float and numpy numbers give the same grid."""
-    grid = env.grid_number_density_N2(lower, 87000, 500)
-    assert grid == pytest.approx(n2_grid(86000, 87000, 500))
+@pytest.mark.parametrize("dtype", [int, float, np.float32, np.int32,
+                                   np.int64, np.float64])
+def test_n2_grid_accepted_array_dtypes(dtype):
+    """The heights can be stored in any numeric array."""
+    heights = np.array([86000, 86500], dtype=dtype)
+    grid = env.grid_number_density_N2(heights)
+    assert grid == pytest.approx(n2_grid_from([86000.0, 86500.0]))
 
 
-@pytest.mark.parametrize("step", [500, 500.0, np.int64(500),
-                                  np.float64(500.0)])
-def test_n2_grid_accepted_step_types(step):
-    """The step can be an int, a float or a numpy number."""
-    grid = env.grid_number_density_N2(86000, 87000, step)
-    assert grid == pytest.approx(n2_grid(86000, 87000, 500))
+def test_n2_grid_does_not_modify_the_given_heights():
+    """The array given by the user is left untouched."""
+    heights = np.array([86000.0, 86500.0, 87000.0])
+    copy = heights.copy()
+    env.grid_number_density_N2(heights)
+    assert np.array_equal(heights, copy)
 
 
-def test_n2_grid_accepts_a_float_step():
-    """A step of 250.5 m is valid: it is above the minimum of 1 m."""
-    grid = env.grid_number_density_N2(86000, 86500, 250.5)
-    assert np.diff(grid[:, 0]) == pytest.approx([250.5, 249.5])
+def test_n2_grid_single_height_is_accepted():
+    """One height gives a grid of one row."""
+    grid = env.grid_number_density_N2(np.array([86000.0]))
+    assert grid.shape == (1, 2)
 
 
-def test_n2_grid_minimum_and_maximum_steps_are_accepted():
-    """The step goes from 1 m to the height of the whole model."""
-    assert env.grid_number_density_N2(86000, 86002, 1).shape == (3, 2)
-    assert env.grid_number_density_N2(86000, 87000, 914000).shape == (2, 2)
+def test_n2_grid_the_whole_model_range_is_accepted():
+    """The first and last heights of the model are valid."""
+    grid = env.grid_number_density_N2(np.array([86000.0, 1000000.0]))
+    assert grid[:, 0] == pytest.approx([86000.0, 1000000.0])
+    assert grid[0, 1] == pytest.approx(N2_AT_86_KM, rel=1e-12)
+    assert grid[1, 1] == pytest.approx(4.626e5, rel=1e-3)
 
 
-@pytest.mark.parametrize("bad", [*INVALID_TYPES, None])
-def test_n2_grid_wrong_type_raises(bad):
-    """Each argument must be a single real number."""
-    for args in ((bad, 87000, 500), (86000, bad, 500), (86000, 87000, bad)):
-        with pytest.raises(TypeError):
-            env.grid_number_density_N2(*args)
+@pytest.mark.parametrize("bad", [[86000.0, 86500.0], (86000.0, 86500.0),
+                                 86000.0, 86000, None, "86000", {1: 2}])
+def test_n2_grid_heights_must_be_a_numpy_array(bad):
+    """A list, a tuple or a single number is not accepted as the heights."""
+    with pytest.raises(TypeError):
+        env.grid_number_density_N2(bad)
 
 
-@pytest.mark.parametrize(("lower", "upper"), [
-    (85999.0, 87000), (0, 87000), (-1, 87000),
-    (86000, 1000001), (86000, 1e9), (86000, np.inf),
-])
-def test_n2_grid_bounds_out_of_interval_raise(lower, upper):
-    """The bounds must be inside the 86 - 1000 km range."""
-    with pytest.raises(ValueError, match="interval"):
-        env.grid_number_density_N2(lower, upper, 500)
+@pytest.mark.parametrize("bad", [np.array(["a", "b"]),
+                                 np.array([True, False]),
+                                 np.array([86000.0, None], dtype=object),
+                                 np.array([[86000.0, 87000.0]])])
+def test_n2_grid_heights_must_be_numbers_in_a_one_dimensional_array(bad):
+    """Strings, booleans, objects and 2D arrays are refused."""
+    with pytest.raises(TypeError):
+        env.grid_number_density_N2(bad)
 
 
-@pytest.mark.parametrize("step", [0, -1, -500, 0.5, 914000.1, 1e9, np.inf])
-def test_n2_grid_step_out_of_interval_raises(step):
-    """The step must be between 1 m and the height of the model."""
-    with pytest.raises(ValueError, match="interval"):
-        env.grid_number_density_N2(86000, 87000, step)
+@pytest.mark.parametrize("height", [85999.0, 0.0, -1.0, 1000000.1, 1e9,
+                                    np.inf, -np.inf])
+def test_n2_grid_height_out_of_the_model_raises(height):
+    """Each height must lie between 86 and 1000 km."""
+    with pytest.raises(ValueError, match="out of bound"):
+        env.grid_number_density_N2(np.array([height]))
+    if height > 86500.0:
+        with pytest.raises(ValueError, match="out of bound"):
+            env.grid_number_density_N2(np.array([86500.0, height]))
 
 
-@pytest.mark.parametrize(("lower", "upper"), [(87000, 86000),
-                                              (90000, 89999)])
-def test_n2_grid_bounds_in_the_wrong_order_raise(lower, upper):
-    """The lower bound must be lower than the upper one."""
-    with pytest.raises(ValueError, match="greater"):
-        env.grid_number_density_N2(lower, upper, 500)
+def test_n2_grid_height_out_of_the_model_is_found_at_any_position():
+    """The first, a middle and the last height are all checked."""
+    for heights in ([85000.0, 86500.0, 87000.0],
+                    [86000.0, 1000001.0, 1000002.0],
+                    [86000.0, 86500.0, 1000001.0]):
+        with pytest.raises(ValueError, match="out of bound"):
+            env.grid_number_density_N2(np.array(heights))
 
 
-def test_n2_grid_equal_bounds_raise():
-    """A grid needs at least two different heights."""
-    with pytest.raises(ValueError, match="equal"):
-        env.grid_number_density_N2(90000, 90000, 500)
+@pytest.mark.parametrize("heights", [[87000.0, 86500.0],
+                                     [86000.0, 87000.0, 86500.0],
+                                     [86000.0, 87500.0, 87000.0, 87700.0],
+                                     [86000.0, 87000.0, 87000.0],
+                                     [87000.0, 87000.0]])
+def test_n2_grid_decreasing_or_repeated_heights_raise(heights):
+    """The heights must strictly increase."""
+    with pytest.raises(ValueError, match="previous"):
+        env.grid_number_density_N2(np.array(heights))
+
+
+def test_n2_grid_empty_heights_raise():
+    """A grid without any height is refused."""
+    with pytest.raises(ValueError, match="empty"):
+        env.grid_number_density_N2(np.array([]))
 
 
 @pytest.mark.parametrize("nan", NAN_VALUES)
 def test_n2_grid_nan_raises(nan):
-    """A nan in any argument is refused."""
-    for args in ((nan, 87000, 500), (86000, nan, 500), (86000, 87000, nan)):
+    """A nan in the heights is refused, at any position."""
+    for heights in ([nan, 87000.0], [86000.0, nan, 87000.0],
+                    [86000.0, nan]):
         with pytest.raises(ValueError, match="nan"):
-            env.grid_number_density_N2(*args)
+            env.grid_number_density_N2(np.array(heights))
