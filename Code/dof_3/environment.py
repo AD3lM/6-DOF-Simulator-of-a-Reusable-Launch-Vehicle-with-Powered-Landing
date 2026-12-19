@@ -608,26 +608,19 @@ def number_density_N2(
     return nb_dens_N2_7 * (T7 / T) * np.exp(-integral_z[0])
 
 def grid_number_density_N2(
-        lower_bound: int | float | np.number,
-        upper_bound: int | float | np.number,
-        step: int | float | np.number,
+        heights: np.ndarray,
         ) -> np.ndarray:
     """Create the number density grid for N2.
     
     This will compute several number density of N2 for different altitude 
     and save it in a array of arrays. This is a one time function use to 
-    compute number density of N2 at any heights faster than the accurate 
-    but slow number_density_N2 function.
+    compute number density of N2 at any heights.
     This implementation is explicit but suboptimal because it computes 
     multiple times the same integrals. Since it is a one time function, 
     this is not important.
 
     Args:
-        lower_bound: the starting height in meters at which we compute the 
-        N2 number density.
-        upper_bound: the ending height in meters at which we compute the 
-        N2 number density.
-        step: the step between two heights, in meters.
+        heights: the height at which we compute, in meters.
 
     Returns:
         The grid of number of density in m^-3, for different heights.
@@ -637,41 +630,23 @@ def grid_number_density_N2(
             [height 3, number density 3]
             ...
         ].
-        The last step can be lesser than the previous ones.
 
     Raises:
         ValueError: If any of the following occur:
-            * The lower bound is out of its interval.
-            * The upper bound is out of its interval.
-            * The step is out of its interval.
-            * The lower bound is greater than the upper bound.
-            * The lower bound is equal to the upper bound.
+            * One height is out of bound.
+            * One height is not greater than the previous one.
         TypeError: If any of the following occur:
-            * The lower bound is not an int, float or a np.number.
-            * The upper bound is not an int, float or a np.number.
-            * The step is not an int, float or a np.number.
+            * The heights array is not a np.ndarray.
+            * One height or more are not an integer or a float.
     """
     # Checkings
-    check.check_type([lower_bound, upper_bound, step], 
-                     (int, float, np.number)) 
-    check.check_interval(
-        [lower_bound, upper_bound], 
-        [[env_const.table_5[0][0], env_const.table_5[5][0]] 
-         for _ in range(2)]
-    )
-    check.check_interval([step], 
-            [[1, 
-            env_const.table_5[5][0] - env_const.table_5[0][0]]]
-        )
-    check.check_greaterthan(upper_bound, lower_bound)
-    check.check_notequalto(upper_bound, lower_bound)
+    check.check_type([heights], (np.ndarray,))
+    check.check_heights(heights, 
+                    [env_const.table_5[0][0], env_const.table_5[5][0]])
 
     grid = []
-    heights = np.arange(lower_bound, upper_bound, step)
     for height in heights:
         grid.append([height, number_density_N2(height)])
-    
-    grid.append([upper_bound, number_density_N2(upper_bound)])
 
     return np.array(grid)
 
