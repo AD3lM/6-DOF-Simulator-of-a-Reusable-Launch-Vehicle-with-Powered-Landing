@@ -120,3 +120,38 @@ def check_notequalto(
     """Check if A not equal to B."""
     if A == B:
         raise ValueError(f"The element {A} is equal to element {B}")
+
+def check_heights(heights: np.ndarray, interval: list) -> None:
+    """Check if each height is in the interval and is greater than the 
+    previous one."""
+    # Variables
+    index = 0
+    previous_height = None
+    lower_bound = interval[0]
+    upper_bound = interval[1]
+
+    if heights.size == 0:
+        raise ValueError("The heights array is empty")
+
+    # Checking for each height
+    for height in heights:
+        # Checking the type
+        check_type([height], (np.integer, np.floating))
+        check_isnan(height, index)
+
+        # If this is not the first height
+        if previous_height is not None:
+            if height <= previous_height:
+                raise ValueError(f"The height {height} is not greater than "
+                                 f"the previous one {previous_height}")
+
+        if height < lower_bound or upper_bound < height:
+            raise ValueError(f"The height {height} is out of bound")
+            
+        previous_height = height
+        index = index + 1
+
+def check_isnan(element: np.number, index: int) -> None:
+    """Check if the element is nan."""
+    if np.isnan(element):
+        raise ValueError(f"The element with index {index} is nan")
