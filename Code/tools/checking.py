@@ -155,3 +155,29 @@ def check_isnan(element: np.number, index: int) -> None:
     """Check if the element is nan."""
     if np.isnan(element):
         raise ValueError(f"The element with index {index} is nan")
+
+def check_list_isnan(list_to_check: list) -> None:
+    """Check if a list contains nan element."""
+    index = 0
+    for element in list_to_check:
+        if not np.isfinite(element):
+            raise ValueError(f"The element with index {index} is not finite")
+        index = index + 1
+
+def check_array_dimension(array: np.ndarray, dimension: int) -> None:
+    """Check the dimension of an array."""
+    if len(np.shape(array)) != dimension:
+        raise TypeError("The array is the wrong dimension")
+
+def check_array_shape(array: np.ndarray, axis: int,size: int) -> None:
+    """Check the size of one axis."""
+    if np.shape(array)[axis] != size:
+        raise TypeError(f"The array is the wrong size {size} for axis "
+                        f"{axis}")
+
+def check_minimum_len_array(array: np.ndarray, length: int) -> None:
+    """Check if the array's length is greater or equal to the specified 
+    length."""
+    if len(array) < length:
+        raise TypeError(f"The array is of length {len(array)} when it should"
+                        f" be greater or equal to {length}")
