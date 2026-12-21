@@ -592,7 +592,8 @@ def number_density_N2(
     def integrand(x, Rstar):
         g = _gravitational_acceleration(x)
         T = temperature_us76(x)
-        M = env_const.M_o if x <= 100000 else env_const.M_N2
+        M = env_const.M_o if x <= env_const.discontinuity_points \
+        else env_const.M_N2
         return (M * g / (Rstar * T))
 
     # Variables
@@ -603,7 +604,7 @@ def number_density_N2(
     T = temperature_us76(Z)
     
     integral_z = integrate.quad(integrand, Z7, Z, args=(Rstar,), 
-                                points=[100000])
+                                points=[env_const.discontinuity_points])
 
     return nb_dens_N2_7 * (T7 / T) * np.exp(-integral_z[0])
 
@@ -653,29 +654,54 @@ def grid_number_density_N2(
 def _operations_on_zone(
         lower_bound: int, 
         upper_bound: int, 
-        nb_points: int
-        ) -> np.ndarray:
+        mesh_points: int,
+        M: float
+        ) -> tuple[np.ndarray, np.ndarray]:
+    """Makes operations on the two continuous zone for the N2 density number 
+    grid.
+
+    Compute the L' grid precisely, then computing L", the weights and then 
+    the phi function which helps determine the optimal height grid spacing 
+    to ensure minimal error for any density number N2 computes at any height.
+
+    Args:
+        lower_bound: The lower bound of the interval defining the L' grid. 
+        upper_bound: The upper bound of the interval defining the L' grid.
+        mesh_points: Number of points of the L' grid. 20001 is optimal.
+        M: Molar mass of N2 of the coresponding zone. (discontinuity point).
+
+    Returns:
+        The phi function and the height grid, in this order.
+
+    Raises:
+        TypeError: If any of the following occur:
+                * The bounds and/or the mesh points are not an int.
+                * The molar mass is not a float.
+        ValueError: the upper bound is lower or equal to the lower bound.
+    """
+    # Checkings
+    check.check_type([lower_bound, upper_bound, mesh_points], (int, ))
+    check.check_type([M], (float, ))
+    check.check_greaterthan(upper_bound, lower_bound)
+    check.check_notequalto(lower_bound, upper_bound)
+
     # Computing the thin L' grid
-    height_thinLprimegrid = np.linspace(lower_bound, upper_bound, nb_points)
+    height_thinLprimegrid = np.linspace(lower_bound, upper_bound, mesh_points)
     Lprime_thin_grid = []
 
-    # Variables
-    M = env_const.M_o if height <= 100000 else env_const.M_N2
     for height in height_thinLprimegrid:
+        # Variables
         g = _gravitational_acceleration(height)
         Rstar = env_const.gas_R
         T = temperature_us76(height)
         Tprime = _temperature_gradient(height)
         # L'
-        Lprime_thin_grid.append(
-            [height, 
-            -((M * g / (Rstar * T)) + Tprime/T)]
-            )
+        Lprime_thin_grid.append(-((M * g / (Rstar * T)) + Tprime/T))
 
     # Computing L"
     Lsecond_thing_grid = np.gradient(
-            Lprime_thin_grid[:, 1], 
-            Lprime_thin_grid[:, 0]
+            Lprime_thin_grid, 
+            height_thinLprimegrid
         )
 
     # Computing the weights
@@ -686,9 +712,12 @@ def _operations_on_zone(
                                          height_thinLprimegrid, 
                                          initial=0)
 
-    return phi
+    return phi, height_thinLprimegrid
     
-def optimal_heights_number_density_N2(nb_points: int) -> list:
+def optimal_heights_number_density_N2(
+        nb_points: int, 
+        precision: int
+        ) -> np.ndarray:
     """Compute the optimal height distribution to minimize the interpolation 
     error.
     
@@ -698,27 +727,41 @@ def optimal_heights_number_density_N2(nb_points: int) -> list:
     Args:
         nb_points: The number of point desired, composing the optimal 
         heights grid.
+        precision: The number of point for the L' thin grid.
+
+    Returns:
+        The optimal height grid to minimize the interpolation error over 
+        the number density N2 value.
+
+    Raises:
+        ValueError: If any of the following occur:
+                * nb_points is not enough to ensure a good precision.
+                * precision is not enough to ensure a good precision.
     """
+    # Checkings
+    check.check_type([nb_points, precision], (int, ))
+    check.check_greaterthan(precision, 5000)
+    check.check_greaterthan(nb_points, 100)
+
     # Operations on the zones
-    discontinuity_point = 100000
-    nb_points_below_disc = round(
-            (discontinuity_point - env_const.table_5[0][0]) * nb_points \
+    precision_below_disc = round(
+            (env_const.discontinuity_points - env_const.table_5[0][0]) * precision \
             / (env_const.table_5[5][0] - env_const.table_5[0][0])
         )
-    nb_points_above_disc = nb_points - nb_points_below_disc
-    phi_below100 = _operations_on_zone(
+    precision_above_disc = precision - precision_below_disc
+    phi_below100, heights_below100 = _operations_on_zone(
                         env_const.table_5[0][0], 
-                        discontinuity_point, 
-                        nb_points_below_disc
+                        env_const.discontinuity_points, 
+                        precision_below_disc,
+                        env_const.M_o
                     )
-    phi_above100 = _operations_on_zone(
-                            discontinuity_point, 
+    phi_above100, heights_above100 = _operations_on_zone(
+                            env_const.discontinuity_points, 
                             env_const.table_5[5][0], 
-                            nb_points_above_disc
+                            precision_above_disc,
+                            env_const.M_N2
                         )
-
-    # TODO: Finish from here
-
+    
     # Number of interval
     I_below100 = phi_below100[-1]
     I_above100 = phi_above100[-1]
@@ -727,17 +770,21 @@ def optimal_heights_number_density_N2(nb_points: int) -> list:
     nb_interval_above100 = (nb_points - 1) - nb_interval_below100
 
     # Inverting
-    evenly_spaced_below100 = np.linspace(0, I_below100, nb_interval_below100)
-    evenly_spaced_above100 = np.linspace(0, I_above100, nb_interval_above100)
+    evenly_spaced_below100 = np.linspace(0, I_below100, 
+                                         nb_interval_below100 + 1)
+    evenly_spaced_above100 = np.linspace(0, I_above100, 
+                                         nb_interval_above100 + 1)
     inverted_below100 = np.interp(evenly_spaced_below100,
-                                  heights_below100,
-                                  phi_below100)
+                                  phi_below100,
+                                  heights_below100)
     inverted_above100 = np.interp(evenly_spaced_above100,
-                                  heights_above100,
-                                  phi_above100)
+                                  phi_above100,
+                                  heights_above100)
 
     # Concatenating the two zones
-    optimal_heights = np.concatenate(inverted_below100, inverted_above100)
+    optimal_heights = np.concatenate(
+        (inverted_below100, inverted_above100[1:])
+        )
 
     return optimal_heights
   
@@ -748,7 +795,10 @@ def interpolate_number_density_N2(
     """Compute the number density N2 for the specified height.
     
     It uses the pre computed grid for number density of N2 and interpolates 
-    it to get the number density at the specified height.
+    it to get the number density at the specified height. It assumes that 
+    the grid comes from the function grid_number_density_N2, which integrates 
+    checkings ensuring no errors is made. Another grid coming from elsewhere 
+    is not guaranteed to be correct and could lead to silent errors.
     
     Args:
         height: The height at which number density N2 is computed, in meter.
@@ -758,30 +808,11 @@ def interpolate_number_density_N2(
         Number density N2 at the specified height, in m^{-3}.
 
     Raises:
-        TypeError: If any of the following occur:
-            * The height is not an int, a float or a np.number.
-            * The grid is not a np.ndarray.
-            * The grid has less than 2 rows.
-            * The grid is not a 2-dimensional array.
-            * The grid does not have exactly 2 columns.
-        ValueError: If any of the following occur:
-            * One number density of the grid is not strictly positive.
-            * One number density of the grid is nan or infinite.
-            * The heights of the grid are not strictly increasing.
-            * One height of the grid is out of the interval of the model
-              (86 to 1000km).
-            * The height is out of the interval covered by the grid.
+        TypeError: The height is not an int, a float or a np.number.
+        ValueError: The height is out of the interval covered by the grid.
     """
     # Checkings
     check.check_type([height], (int, float, np.number))
-    check.check_type([grid], (np.ndarray,))
-    check.check_array_dimension(grid, 2)
-    check.check_minimum_len_array(grid, 2)
-    check.check_array_shape(grid, 1, 2)
-    check.check_strict_positivity(grid[:, 1])
-    check.check_list_isnan(grid[:, 1])
-    check.check_heights(grid[:, 0], 
-                        [env_const.table_5[0][0], env_const.table_5[5][0]])
     check.check_interval([height], [[grid[0][0], grid[-1][0]]])
 
     # Axes
