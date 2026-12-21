@@ -125,3 +125,4 @@ table_9 = [
     1.351400e18,
     7.5817e10
 ]
+discontinuity_points = 100000
