@@ -1538,3 +1538,425 @@ def test_n2_grid_nan_raises(nan):
                     [86000.0, nan]):
         with pytest.raises(ValueError, match="nan"):
             env.grid_number_density_N2(np.array(heights))
+
+# _operations_on_zone
+# It returns (phi, heights) on a fine mesh of one zone, where phi is the
+# cumulative integral of sqrt(|L''|) and L = ln(n(N2)).
+
+# (lower bound, upper bound, mesh points, molar mass) of the two zones.
+ZONE_BELOW = (86000, 100000, 20001, 28.9644)
+ZONE_ABOVE = (100000, 1000000, 20001, 28.0134)
+
+ZONES = {}
+
+
+def zone(args):
+    """Zone computed once, as it loops over thousands of heights."""
+    if args not in ZONES:
+        ZONES[args] = env._operations_on_zone(*args)
+    return ZONES[args]
+
+
+@pytest.mark.parametrize("args", [ZONE_BELOW, ZONE_ABOVE])
+def test_zone_returns_two_arrays_of_the_mesh_size(args):
+    """Phi and heights have one value per point of the mesh."""
+    phi, heights = zone(args)
+    assert isinstance(phi, np.ndarray)
+    assert isinstance(heights, np.ndarray)
+    assert phi.shape == heights.shape == (args[2],)
+
+
+@pytest.mark.parametrize("args", [ZONE_BELOW, ZONE_ABOVE])
+def test_zone_mesh_includes_both_bounds(args):
+    """The mesh is regular and includes the bounds (100 km in both)."""
+    heights = zone(args)[1]
+    assert heights[0] == args[0]
+    assert heights[-1] == args[1]
+    assert np.diff(heights) == pytest.approx(
+        (args[1] - args[0]) / (args[2] - 1), rel=1e-6)
+
+
+@pytest.mark.parametrize("args", [ZONE_BELOW, ZONE_ABOVE])
+def test_zone_phi_starts_at_zero_and_strictly_increases(args):
+    """Phi must be invertible."""
+    phi = zone(args)[0]
+    assert phi[0] == 0
+    assert np.all(np.diff(phi) > 0)
+    assert np.all(np.isfinite(phi))
+
+
+@pytest.mark.parametrize(("args", "z", "rel"), [
+    (ZONE_BELOW, 90000.0, 5e-2),
+    (ZONE_ABOVE, 120500.0, 5e-3),
+    (ZONE_ABOVE, 200000.0, 2e-2),
+])
+def test_zone_phi_slope_is_the_curvature_of_the_us76_density(args, z, rel):
+    """Check dphi/dZ = sqrt(|L''|), L'' taken from number_density_N2.
+
+    The reference does not use the function under test: it is a second
+    difference of ln(n) computed with the equation 38 of the US76.
+    """
+    phi, heights = zone(args)
+    index = int(np.argmin(np.abs(heights - z)))
+    center = heights[index]
+    slope = ((phi[index + 1] - phi[index - 1])
+             / (heights[index + 1] - heights[index - 1]))
+    d = 50.0
+    ln_n = [np.log(env.number_density_N2(center + k * d))
+            for k in (-1, 0, 1)]
+    second = (ln_n[0] - 2 * ln_n[1] + ln_n[2]) / d**2
+    assert slope == pytest.approx(np.sqrt(abs(second)), rel=rel)
+
+
+def test_zone_integrals():
+    """Orders of magnitude of the integral of sqrt(|L''|) in each zone."""
+    assert zone(ZONE_BELOW)[0][-1] == pytest.approx(0.2016, rel=1e-2)
+    assert zone(ZONE_ABOVE)[0][-1] == pytest.approx(6.41, rel=1e-2)
+
+
+def test_zone_integral_does_not_depend_on_the_mesh():
+    """With enough points, the integral has converged."""
+    fine = zone((86000, 100000, 40001, 28.9644))[0][-1]
+    assert zone(ZONE_BELOW)[0][-1] == pytest.approx(fine, rel=1e-3)
+
+
+def test_zone_accepts_a_coarser_mesh():
+    """The zone function itself has no minimum of 5000 points."""
+    assert zone((86000, 100000, 307, 28.9644))[0].shape == (307,)
+
+
+@pytest.mark.parametrize("mesh_points", [1, 0, -20001])
+def test_zone_mesh_without_two_points_raises(mesh_points):
+    """A derivative needs at least two points."""
+    with pytest.raises((ValueError, IndexError), match=r".+"):
+        env._operations_on_zone(86000, 100000, mesh_points, 28.9644)
+
+
+@pytest.mark.parametrize("args", [
+    (86000.0, 100000, 20001, 28.9644),
+    (86000, "100000", 20001, 28.9644),
+    (86000, 100000, 20001.0, 28.9644),
+    (86000, 100000, None, 28.9644),
+    (86000, 100000, 20001, 28),
+    (86000, 100000, 20001, None),
+    (True, 100000, 20001, 28.9644),
+])
+def test_zone_wrong_type_raises(args):
+    """Bounds and mesh points are int, the molar mass is a float."""
+    with pytest.raises(TypeError):
+        env._operations_on_zone(*args)
+
+
+@pytest.mark.parametrize(("lower", "upper"), [(80000, 100000),
+                                              (100000, 1000001)])
+def test_zone_out_of_the_model_raises(lower, upper):
+    """The zone must stay inside the model."""
+    with pytest.raises(ValueError, match="interval"):
+        env._operations_on_zone(lower, upper, 20001, 28.9644)
+
+
+def test_zone_swapped_bounds_raise():
+    """The lower bound must be lower than the upper one."""
+    with pytest.raises(ValueError, match="greater"):
+        env._operations_on_zone(100000, 86000, 20001, 28.9644)
+
+
+def test_zone_equal_bounds_raise():
+    """A zone of zero length has no mesh."""
+    with pytest.raises(ValueError, match=r".+"):
+        env._operations_on_zone(90000, 90000, 20001, 28.9644)
+
+
+# optimal_heights_number_density_N2
+
+# Mesh used for the tests (the value documented as optimal).
+PRECISION = 20001
+# Integral of sqrt(|L''|) over the whole model, for the theoretical error
+# E = integral^2 / (8 * (N - 1)^2).
+SQRT_CURVATURE_INTEGRAL = 6.607
+
+OPTIMAL_GRIDS = {}
+
+
+def optimal_heights(nb_points, precision=PRECISION):
+    """Optimal heights computed once per set of arguments."""
+    key = (nb_points, precision)
+    if key not in OPTIMAL_GRIDS:
+        OPTIMAL_GRIDS[key] = env.optimal_heights_number_density_N2(*key)
+    return OPTIMAL_GRIDS[key]
+
+
+def midpoint_errors(heights):
+    """Relative error of the interpolation at the middle of each interval."""
+    grid = env.grid_number_density_N2(heights)
+    middles = 0.5 * (heights[:-1] + heights[1:])
+    return np.array([
+        abs(env.interpolate_number_density_N2(z, grid)
+            / env.number_density_N2(z) - 1)
+        for z in middles])
+
+
+ERRORS = {}
+
+
+def errors_of(name, heights):
+    """Errors computed once per grid, as they are slow."""
+    if name not in ERRORS:
+        ERRORS[name] = midpoint_errors(heights)
+    return ERRORS[name]
+
+
+@pytest.mark.parametrize("nb_points", [100, 300, 914])
+def test_optimal_heights_size_bounds_and_order(nb_points):
+    """N strictly increasing heights from 86 to 1000 km."""
+    heights = optimal_heights(nb_points)
+    assert isinstance(heights, np.ndarray)
+    assert heights.shape == (nb_points,)
+    assert heights[0] == 86000
+    assert heights[-1] == 1000000
+    assert np.all(np.diff(heights) > 0)
+
+
+@pytest.mark.parametrize("nb_points", [100, 300, 914])
+def test_optimal_heights_have_a_node_at_100_km(nb_points):
+    """The slope of ln(n) jumps at 100 km: a node is needed there."""
+    assert np.count_nonzero(optimal_heights(nb_points) == 100000) == 1
+
+
+def test_optimal_heights_share_of_the_points_between_the_zones():
+    """Intervals are proportional to the integral of each zone."""
+    heights = optimal_heights(914)
+    below = np.count_nonzero(heights < 100000)
+    assert below == pytest.approx(913 * 0.2016 / SQRT_CURVATURE_INTEGRAL,
+                                  abs=1)
+
+
+def test_optimal_heights_converge_with_the_mesh():
+    """A finer mesh does not move the nodes much."""
+    assert optimal_heights(300) == pytest.approx(
+        optimal_heights(300, 40001), abs=100.0)
+
+
+def test_optimal_heights_are_deterministic():
+    """Two calls give the same heights."""
+    assert np.array_equal(
+        env.optimal_heights_number_density_N2(300, PRECISION),
+        optimal_heights(300))
+
+
+def test_optimal_heights_error_reaches_the_theoretical_minimum():
+    """The error is the same in every interval, and equal to E."""
+    nb_points = 300
+    errors = errors_of("optimal", optimal_heights(nb_points))
+    theory = SQRT_CURVATURE_INTEGRAL**2 / (8 * (nb_points - 1)**2)
+    assert errors.mean() == pytest.approx(theory, rel=0.1)
+    assert errors.max() < 1.6 * theory
+
+
+@pytest.mark.parametrize(("name", "heights"), [
+    ("even", np.linspace(86000, 1000000, 300)),
+    ("geomspace", np.geomspace(86000, 1000000, 300)),
+])
+def test_optimal_heights_are_better_than_simple_grids(name, heights):
+    """The maximum error is much lower than with simple spacings."""
+    optimal = errors_of("optimal", optimal_heights(300))
+    assert 5 * optimal.max() < errors_of(name, heights).max()
+
+
+@pytest.mark.parametrize("nb_points", [99, 17, 10, 3, 2, 1, 0, -300])
+def test_optimal_heights_too_few_points_raise(nb_points):
+    """At least 100 points: below about 18, 100 km would be lost."""
+    with pytest.raises(ValueError, match="greater"):
+        env.optimal_heights_number_density_N2(nb_points, PRECISION)
+
+
+def test_optimal_heights_minimum_values_are_accepted():
+    """100 points and a mesh of 5000 points are the lowest values."""
+    heights = env.optimal_heights_number_density_N2(100, 5000)
+    assert heights.shape == (100,)
+    assert 100000 in heights
+
+
+@pytest.mark.parametrize("precision", [4999, 50, 1, 0, -20001])
+def test_optimal_heights_coarse_mesh_raises(precision):
+    """A mesh that is too coarse is refused."""
+    with pytest.raises(ValueError, match=r".+"):
+        env.optimal_heights_number_density_N2(300, precision)
+
+
+@pytest.mark.parametrize(("nb_points", "precision"), [
+    (300.5, PRECISION), ("300", PRECISION), (None, PRECISION),
+    (300, 20001.0), (300, None),
+])
+def test_optimal_heights_wrong_type_raises(nb_points, precision):
+    """Both arguments must be integers."""
+    with pytest.raises(TypeError):
+        env.optimal_heights_number_density_N2(nb_points, precision)
+
+
+# interpolate_number_density_N2
+
+INTERP_CACHE = {}
+
+
+def interp_grid():
+    """Build once a reference grid of 400 geometric heights."""
+    if "grid" not in INTERP_CACHE:
+        INTERP_CACHE["grid"] = env.grid_number_density_N2(
+            np.geomspace(86000, 1000000, 400))
+    return INTERP_CACHE["grid"]
+
+
+# A small hand-made grid: the expected values are easy to compute.
+SMALL_GRID = np.array([[86000.0, 1.0e20], [90000.0, 1.0e18],
+                       [100000.0, 1.0e16]])
+
+
+@pytest.mark.parametrize("index", [0, 1, 57, 200, 398, 399])
+def test_interpolate_is_exact_at_the_nodes(index):
+    """At a node, the value of the grid is returned."""
+    height, density = interp_grid()[index]
+    assert env.interpolate_number_density_N2(
+        height, interp_grid()) == pytest.approx(density, rel=1e-12)
+
+
+@pytest.mark.parametrize(("height", "expected"), [
+    (88000.0, 1.0e19),                  # middle: geometric mean
+    (87000.0, 10**19.5),                # a quarter
+    (95000.0, 1.0e17),
+])
+def test_interpolate_is_linear_in_ln_n(height, expected):
+    """Between two nodes, ln(n) is linear."""
+    assert env.interpolate_number_density_N2(
+        height, SMALL_GRID) == pytest.approx(expected, rel=1e-12)
+
+
+@pytest.mark.parametrize("z", [86123.0, 90500.0, 99999.0, 100001.0,
+                               120500.0, 200123.0, 546253.15, 999999.0])
+def test_interpolate_against_the_reference_function(z):
+    """Close to number_density_N2 away from the nodes."""
+    assert env.interpolate_number_density_N2(
+        z, interp_grid()) == pytest.approx(
+            env.number_density_N2(z), rel=2e-3)
+
+
+@pytest.mark.parametrize(("z", "expected"), TABLE_N2)
+def test_interpolate_against_us76_table(z, expected):
+    """Close to the Table VIII of the US76."""
+    assert env.interpolate_number_density_N2(
+        z, interp_grid()) == pytest.approx(expected, rel=2e-3)
+
+
+def test_interpolate_ln_n_is_better_than_n():
+    """Interpolating ln(n) beats the linear interpolation of n."""
+    grid = interp_grid()
+    z = 0.5 * (grid[50, 0] + grid[51, 0])
+    exact = env.number_density_N2(z)
+    linear = np.interp(z, grid[:, 0], grid[:, 1])
+    assert (abs(env.interpolate_number_density_N2(z, grid) - exact)
+            < abs(linear - exact))
+
+
+def test_interpolate_is_positive_and_decreasing():
+    """Decreasing with the altitude between and at the nodes."""
+    values = [env.interpolate_number_density_N2(z, interp_grid())
+              for z in np.linspace(86000, 1000000, 200)]
+    assert min(values) > 0
+    assert np.all(np.diff(values) < 0)
+
+
+@pytest.mark.parametrize("height", [88000, 88000.0, np.int64(88000),
+                                    np.float32(88000), np.float64(88000)])
+def test_interpolate_accepted_height_types(height):
+    """int, float and numpy numbers."""
+    assert env.interpolate_number_density_N2(
+        height, SMALL_GRID) == pytest.approx(1.0e19, rel=1e-6)
+
+
+def test_interpolate_two_rows_are_enough():
+    """The smallest usable grid."""
+    assert env.interpolate_number_density_N2(
+        88000.0, SMALL_GRID[:2]) == pytest.approx(1.0e19, rel=1e-12)
+
+
+def test_interpolate_does_not_modify_the_grid():
+    """The grid given by the user is left untouched."""
+    grid = SMALL_GRID.copy()
+    env.interpolate_number_density_N2(88000.0, grid)
+    assert np.array_equal(grid, SMALL_GRID)
+
+
+@pytest.mark.parametrize("bad", [*INVALID_TYPES, None])
+def test_interpolate_wrong_height_type_raises(bad):
+    """The height must be a single real number."""
+    with pytest.raises(TypeError):
+        env.interpolate_number_density_N2(bad, SMALL_GRID)
+
+
+# The grid is not checked by the interpolation: it is supposed to come
+# from grid_number_density_N2, which validates the heights. The tests below
+# check that such a grid has every property that the interpolation needs.
+
+
+def assert_usable_grid(grid):
+    """Assert the properties that the interpolation relies on."""
+    assert isinstance(grid, np.ndarray)
+    assert grid.ndim == 2
+    assert grid.shape[1] == 2
+    assert np.all(np.isfinite(grid))
+    assert np.all(grid[:, 1] > 0)
+    assert np.all(np.diff(grid[:, 0]) > 0)
+    assert grid[0, 0] >= 86000
+    assert grid[-1, 0] <= 1000000
+
+
+def test_interpolate_grid_from_grid_function_is_usable():
+    """The reference grid fulfills the assumptions."""
+    assert_usable_grid(interp_grid())
+
+
+def test_interpolate_with_the_optimal_grid():
+    """The whole chain: optimal heights, grid, interpolation."""
+    grid = env.grid_number_density_N2(optimal_heights(300))
+    assert_usable_grid(grid)
+    for z in (86000.0, 91022.0, 100000.0, 250000.0, 1000000.0):
+        assert env.interpolate_number_density_N2(
+            z, grid) == pytest.approx(env.number_density_N2(z), rel=1e-4)
+
+
+def test_interpolate_one_row_grid_only_works_at_its_height():
+    """grid_number_density_N2 accepts a single height."""
+    grid = env.grid_number_density_N2(np.array([90000.0]))
+    assert env.interpolate_number_density_N2(
+        90000.0, grid) == pytest.approx(grid[0, 1], rel=1e-12)
+    with pytest.raises(ValueError, match="interval"):
+        env.interpolate_number_density_N2(90000.1, grid)
+
+
+@pytest.mark.parametrize("heights", [
+    [90000.0, 86000.0, 100000.0],       # unsorted
+    [86000.0, 86000.0, 100000.0],       # repeated
+    [50000.0, 90000.0, 100000.0],       # below the model
+    [86000.0, 90000.0, 1100000.0],      # above the model
+    [86000.0, np.nan, 100000.0],
+    [],
+])
+def test_interpolate_wrong_heights_are_stopped_at_grid_creation(heights):
+    """A grid that would give wrong values cannot be built."""
+    with pytest.raises(ValueError, match=r".+"):
+        env.grid_number_density_N2(np.array(heights))
+
+
+@pytest.mark.parametrize("height", [85999.0, 100000.1, 500000.0, -1.0,
+                                    np.inf])
+def test_interpolate_height_outside_the_grid_raises(height):
+    """No silent extrapolation outside the grid."""
+    with pytest.raises(ValueError, match="interval"):
+        env.interpolate_number_density_N2(height, SMALL_GRID)
+
+
+@pytest.mark.parametrize("nan", NAN_VALUES)
+def test_interpolate_nan_height_raises(nan):
+    """A nan height is refused."""
+    with pytest.raises(ValueError, match="nan"):
+        env.interpolate_number_density_N2(nan, SMALL_GRID)
