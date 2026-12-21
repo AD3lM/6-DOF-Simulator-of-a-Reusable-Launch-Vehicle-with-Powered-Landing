@@ -111,7 +111,8 @@ def check_greaterthan(
         ) -> None:
     """Check if A is greater than B."""
     if B > A:
-        raise ValueError(f"The element {A} is not greater than element {B}")
+        raise ValueError(f"The element {A} is not greater or equalt to"
+                         f" element {B}")
 
 def check_notequalto(
         A: int | float | np.number, 
