@@ -306,7 +306,8 @@ def FIGURES_grid_number_density_N2_interpolation(
         plt.plot(heights, values, linestyle="none", marker="x",
                  color=colors[index % len(colors)], label=name)
     plt.axhline(theoretical_minimum, color="black", linestyle="--",
-                label=f"Theoretical minimum ({theoretical_minimum:.2e})")
+                label="Lowest possible max error of any grid "
+                      f"({theoretical_minimum:.2e})")
     plt.yscale("log")
     # A point on a node has an error close to 0: it would crush the axis
     plt.ylim(bottom=1e-10)
