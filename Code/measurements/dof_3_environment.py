@@ -19,10 +19,10 @@ import dof_3.environment as env
 import dof_3.constants as env_const
 
 # ----------------------------------------------------------------------
-#                  GRID N2 NUMBER DENSITY MEASUREMENTS
+#             GRID N2 NUMBER DENSITY MEASUREMENTS - VARIATIONS
 # ----------------------------------------------------------------------
 # The measurements below is made for the grid_number_density_N2 
-# function.
+# function, and is optimized for the variations.
 # 
 # See below the measurements descriptions :
 #   
@@ -248,4 +248,217 @@ def TESTS_grid_number_density_N2(
 
 # --- Execution ---
 
-TESTS_grid_number_density_N2(1000, 10000)
+# TESTS_grid_number_density_N2(1000, 10000)
+
+# ----------------------------------------------------------------------
+#            GRID N2 NUMBER DENSITY MEASUREMENTS - INTERPOLATION
+# ----------------------------------------------------------------------
+# The measurements below is made for the grid_number_density_N2 
+# function, and is optimized to minimize the error on the interpolation.
+# 
+# See below the measurements descriptions :
+#   
+#
+# ----------------------------------------------------------------------
+
+
+
+# --- Measuring Functions ---
+
+def FIGURES_grid_number_density_N2_interpolation(
+        nb_heights: int,
+        error_points_measurements: list,
+        errors: list) -> None:
+    """Plot the relative interpolation error of every grid versus the height.
+
+    Everything is on a single figure, with markers that are not linked. A
+    horizontal line shows the theoretical minimum of the maximum error for
+    this number of heights (see the report).
+
+    Args:
+        nb_heights: Number of heights in each grid.
+        error_points_measurements: Heights in meters at which the
+            interpolation is measured.
+        errors: Rows of [grid name, relative error], in the same order as
+            the measurement points for each grid name.
+    """
+    heights = np.array(error_points_measurements)
+
+    # E_min = (integral of sqrt(|L''|))^2 / (8 * (N - 1)^2), the integral
+    # being the last value of phi in each zone.
+    integral = sum(
+        env._operations_on_zone(lower, upper, mesh, molar_mass)[0][-1]
+        for lower, upper, mesh, molar_mass in (
+            (env_const.table_5[0][0], env_const.discontinuity_points,
+             5000, env_const.M_o),
+            (env_const.discontinuity_points, env_const.table_5[5][0],
+             20001, env_const.M_N2)))
+    theoretical_minimum = integral**2 / (8 * (nb_heights - 1)**2)
+
+    colors = ["blue", "red", "green", "orange", "purple", "brown"]
+    # Names of the grids, without duplicates and in the order of the tests
+    names = list(dict.fromkeys(name for name, _ in errors))
+
+    plt.figure()
+    for index, name in enumerate(names):
+        values = np.array(
+            [error for error_name, error in errors if error_name == name])
+        plt.plot(heights, values, linestyle="none", marker="x",
+                 color=colors[index % len(colors)], label=name)
+    plt.axhline(theoretical_minimum, color="black", linestyle="--",
+                label=f"Theoretical minimum ({theoretical_minimum:.2e})")
+    plt.yscale("log")
+    # A point on a node has an error close to 0: it would crush the axis
+    plt.ylim(bottom=1e-10)
+    plt.xlabel("Altitude Z (m)")
+    plt.ylabel("Relative interpolation error")
+    plt.title("Relative error of the N2 number density interpolation\n"
+              f"{nb_heights} heights per grid, {len(heights)} "
+              "measurement points")
+    plt.grid(True)
+    plt.legend()
+
+    plt.show()
+
+# --- Testing values ---
+
+def TESTVALUES1_naive_grid_interpolation(
+        nb_heights: int, 
+        precision: int
+        ) -> np.ndarray:
+    """Creates a naive, evenly spaced grid."""
+    naive_height_grid = np.linspace(
+        env_const.table_5[0][0], 
+        env_const.table_5[5][0], 
+        nb_heights)
+    
+    naive_grid_number_density = env.grid_number_density_N2(naive_height_grid)
+    
+    return naive_grid_number_density
+
+def TESTVALUES2_optimized_grid_interpolation(
+        nb_heights: int, 
+        precision: int
+        ) -> np.ndarray:
+    """Creates the optimal grid to minimize error on the interpolation.
+    
+    """
+    optimal_height_grid = env.optimal_heights_number_density_N2(
+        nb_heights, 
+        precision
+        )
+
+    optimal_grid_number_density = env.grid_number_density_N2(
+        optimal_height_grid
+        )
+
+    return optimal_grid_number_density
+
+TESTING_VALUES_INTERPOLATION = {
+    "Evenly spaced grid": TESTVALUES1_naive_grid_interpolation,
+    "Optimize spaced grid": TESTVALUES2_optimized_grid_interpolation
+}
+
+# --- Tests ---
+
+def TESTS_grid_number_density_N2_interpolation(
+        nb_heights: int, 
+        precision: int,
+        error_points_measurements: list):
+    """Measuring the testing values."""
+    # Initialization
+    chronos_grid = []
+    chronos_computation = []
+    errors = []
+
+    for name, test in TESTING_VALUES_INTERPOLATION.items():
+        # Timing
+        start = time.perf_counter()
+        grid = test(nb_heights, precision)
+        end = time.perf_counter()
+        chrono = end - start
+        chronos_grid.append([name, chrono])
+
+        # Interpolation error 
+        for height in error_points_measurements:
+            start1 = time.perf_counter()
+            reference = env.number_density_N2(height)
+            end1 = time.perf_counter()
+            chrono1 = end1 - start1
+
+            start2 = time.perf_counter()
+            interpolation = env.interpolate_number_density_N2(height, grid)
+            end2 = time.perf_counter()
+            chrono2 = end2 - start2
+
+            chronos_computation.append([name, chrono1, chrono2])
+            errors.append([name, abs(interpolation - reference) / reference])
+
+    # Figures
+    FIGURES_grid_number_density_N2_interpolation(
+        nb_heights, error_points_measurements, errors)
+
+    # Results
+    points = np.array(error_points_measurements)
+    error_criteria = {
+        "max": np.max,
+        "mean": np.mean,
+        "rms": lambda values: np.sqrt(np.mean(values**2)),
+        "std": np.std
+        }
+    results = {}
+    for name, chrono_grid in chronos_grid:
+        values = np.array([error for error_name, error in errors
+                           if error_name == name])
+        times = np.array([row[1:] for row in chronos_computation
+                          if row[0] == name])
+        results[name] = {
+            criterion: function(values)
+            for criterion, function in error_criteria.items()
+            }
+        results[name]["worst at"] = points[np.argmax(values)]
+        results[name]["grid (s)"] = chrono_grid
+        results[name]["exact (ms)"] = 1e3 * times[:, 0].mean()
+        results[name]["interp (ms)"] = 1e3 * times[:, 1].mean()
+
+    line = "=" * 78
+    print(f"\n{line}\nN2 NUMBER DENSITY - INTERPOLATION MEASUREMENTS\n{line}")
+    print("Parameters:")
+    print(f"  heights in each grid : {nb_heights}")
+    print(f"  precision            : {precision} (optimized grid only)")
+    print(f"  measurement points   : {len(points)}, from "
+          f"{points.min():.0f} m to {points.max():.0f} m")
+
+    print("\nRelative error |interpolation - exact| / exact")
+    print(f"{'grid':<24}"
+          + "".join(f"{criterion:>12}" for criterion in error_criteria)
+          + f"{'worst at (m)':>16}")
+    for name, result in results.items():
+        print(f"{name:<24}"
+              + "".join(f"{result[criterion]:>12.3e}"
+                        for criterion in error_criteria)
+              + f"{result['worst at']:>16.0f}")
+
+    print("\nExecution time (mean per point for exact and interpolation)")
+    print(f"{'grid':<24}{'grid (s)':>12}{'exact (ms)':>14}"
+          f"{'interp (ms)':>14}{'speed-up':>14}")
+    for name, result in results.items():
+        speed_up = result["exact (ms)"] / result["interp (ms)"]
+        print(f"{name:<24}{result['grid (s)']:>12.2f}"
+              f"{result['exact (ms)']:>14.3f}"
+              f"{result['interp (ms)']:>14.4f}"
+              f"{speed_up:>13.0f}x")
+
+    print("\nBest grid for each criterion (the lowest value):")
+    for criterion in [*error_criteria, "grid (s)", "interp (ms)"]:
+        best = min(results, key=lambda name: results[name][criterion])
+        print(f"  {criterion:<12}: {best} ({results[best][criterion]:.3g})")
+    print(line)
+
+# --- Execution ---
+
+errors_points_measurements = np.linspace(
+    env_const.table_5[0][0], 
+    env_const.table_5[5][0], 
+    500)
+TESTS_grid_number_density_N2_interpolation(901, 20001, errors_points_measurements)
