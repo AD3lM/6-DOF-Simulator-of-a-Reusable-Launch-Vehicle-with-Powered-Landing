@@ -118,6 +118,18 @@ eddy_diff_coef_regions = [
     115000, # meters
     1000000 # meters
 ]
+# Values of six sets of species dependant coefficients 
+# applicable to the empirical expression representing the flux 
+# term in the equation for number density of the four species 
+# listed
+table_7 = [
+    # [Qi, qi, Ui, ui, Wi, wi] for O, O2, Ar and He
+    # units : [m{-3}, m{-3}, m, m, m{-3}, m{-3}]
+    # qi is not zero for O for 86km <= Z <= 97km
+    [-5.809644e-13, -3.416248e-12, 56903.11, 
+     97000.0, 2.706240e-14, 5.008765e-13]
+]
+# Number densities of various species at 86 km altitude
 table_9 = [
     1.129794e20,
     8.6e16,
