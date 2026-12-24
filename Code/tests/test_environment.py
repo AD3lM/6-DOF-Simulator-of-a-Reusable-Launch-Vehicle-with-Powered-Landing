@@ -271,15 +271,14 @@ TABLE_GRAVITY = [
 ]
 
 # nb_dens_profile_adj
-# Table 7 of the US76 (p. 5): [Qi, qi, Ui, ui, Wi, wi] for each species,
-# converted from the km-based units of the table to the SI units (m,
-# m^-3) used everywhere else in this project. ui and wi are left as
-# None where qi = 0 (O2, Ar, He), exactly as table_7 does in constants.py.
-TABLE_7_O = [-5.809644e-13, -3.416248e-12, 56903.11, 97000.0,
-             2.706240e-14, 5.008765e-13]
-TABLE_7_O2 = [1.366212e-13, 0.0, 86000.0, None, 8.333333e-14, None]
-TABLE_7_AR = [9.434079e-14, 0.0, 86000.0, None, 8.333333e-14, None]
-TABLE_7_HE = [-2.457369e-13, 0.0, 86000.0, None, 6.666667e-13, None]
+# Coefficients [Qi, qi, Ui, ui, Wi, wi] read directly from the project's
+# own table_7 (constants.py), not from a local copy: this way, a units
+# or typo regression in table_7 (such as a wrong Ui) is actually caught
+# by the tests below, instead of being silently missed.
+TABLE_7_O = env.env_const.table_7["O"]
+TABLE_7_O2 = env.env_const.table_7["O2"]
+TABLE_7_AR = env.env_const.table_7["Ar"]
+TABLE_7_HE = env.env_const.table_7["He"]
 
 # Height, in m, above which qi is defined to be zero for atomic oxygen
 # (US76, p. 5, Table 7 footnote: "applies only for 86 <= Z <= 97 km").

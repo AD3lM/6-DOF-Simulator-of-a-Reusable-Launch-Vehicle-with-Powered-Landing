@@ -821,7 +821,6 @@ def interpolate_number_density_N2(
 
     return np.exp(np.interp(height, heights_grid, number_density_grid))
 
-# TODO: write the tests
 def nb_dens_profile_adj(
         specie_coeff: list, 
         height: int | float | np.number
