@@ -821,22 +821,45 @@ def interpolate_number_density_N2(
 
     return np.exp(np.interp(height, heights_grid, number_density_grid))
 
-# TODO: once the interpolation for N2 as been implemented, compare it 
-# with the accurate function to see the discrepency between the two 
-# based on the time execution and the precision.
+# TODO: write the tests
+def nb_dens_profile_adj(
+        specie_coeff: list, 
+        height: int | float | np.number
+        ) -> int | float | np.number:
+    """Implement the empirical equation (37).
 
-def _nu_i_Di_K():
-    """Implement the 37 equation
-    
-    we need:
-        - Qi : given
-        - qi : given
-        - Ui : given
-        - ui : given
-        - Wi : given
-        - wi : given
-        - Z : parameter
+    This expression is for the four species O, O2, Ar and He. 
+    They each have their own coefficients registered in the 
+    constants.py file. This is a hot function, so checkings 
+    are assumed passed before.
+
+    Args:
+        specie_coeff: Coefficient for the specified species.
+        height: Height at which to evaluates the equation.
+
+    Returns:
+        The computed value.
     """
+    # Variables
+    Qi = specie_coeff[0]
+    qi = specie_coeff[1] if height <= 97000 else 0
+    Ui = specie_coeff[2]
+    ui = specie_coeff[3]
+    Wi = specie_coeff[4]
+    wi = specie_coeff[5]
+
+    # Computing first part
+    first_part = Qi * (height - Ui)**2 \
+        * np.exp(-Wi * (height - Ui)**3)
+
+    # Computing second part if necessary
+    if qi != 0:
+        second_part = qi * (ui - height)**2 \
+        * np.exp(-wi * (ui - height)**3)
+
+        return first_part + second_part
+    else:
+        return first_part
 
 def _Di():
     """Implement the 8 equation

@@ -270,6 +270,49 @@ TABLE_GRAVITY = [
     (1000000.0, 7.3218),
 ]
 
+# nb_dens_profile_adj
+# Table 7 of the US76 (p. 5): [Qi, qi, Ui, ui, Wi, wi] for each species,
+# converted from the km-based units of the table to the SI units (m,
+# m^-3) used everywhere else in this project. ui and wi are left as
+# None where qi = 0 (O2, Ar, He), exactly as table_7 does in constants.py.
+TABLE_7_O = [-5.809644e-13, -3.416248e-12, 56903.11, 97000.0,
+             2.706240e-14, 5.008765e-13]
+TABLE_7_O2 = [1.366212e-13, 0.0, 86000.0, None, 8.333333e-14, None]
+TABLE_7_AR = [9.434079e-14, 0.0, 86000.0, None, 8.333333e-14, None]
+TABLE_7_HE = [-2.457369e-13, 0.0, 86000.0, None, 6.666667e-13, None]
+
+# Height, in m, above which qi is defined to be zero for atomic oxygen
+# (US76, p. 5, Table 7 footnote: "applies only for 86 <= Z <= 97 km").
+O_QI_CUTOFF = 97000.0
+
+# (height in m, expected value) for atomic oxygen with both terms
+# active (86 <= Z <= 97 km), computed directly from eq (37).
+TABLE_7_O_VALUES = [
+    (86000.0, -4.6476026565455677e-4),
+    (90000.0, -3.7954625657819134e-4),
+    (95000.0, -2.024396911991376e-4),
+    (97000.0, -1.6319106255205214e-4),
+]
+
+# (height in m, expected value) for atomic oxygen above 97 km: qi is
+# zero there, so only the first term of eq (37) remains.
+TABLE_7_O_ABOVE_CUTOFF_VALUES = [
+    (97000.0001, -1.631910612359096e-4),
+    (100000.0, -1.236689436869097e-4),
+    (150000.0, -1.654981004902411e-12),
+]
+
+# (specie coefficients, height in m, expected value): species for
+# which the second term of eq (37) is always zero (qi = 0 in table 7).
+NO_SECOND_TERM_VALUES = [
+    (TABLE_7_O2, 90000.0, 2.174311891781355e-06),
+    (TABLE_7_O2, 150000.0, 1.8220936770579477e-13),
+    (TABLE_7_AR, 90000.0, 1.5014236558970901e-06),
+    (TABLE_7_AR, 150000.0, 1.2582070494743983e-13),
+    (TABLE_7_HE, 90000.0, -3.7675624443437635e-06),
+    (TABLE_7_HE, 150000.0, -1.2716416746376584e-79),
+]
+
 # =========================
 #         CONVERSION
 # =========================
@@ -1960,3 +2003,90 @@ def test_interpolate_nan_height_raises(nan):
     """A nan height is refused."""
     with pytest.raises(ValueError, match="nan"):
         env.interpolate_number_density_N2(nan, SMALL_GRID)
+
+
+# nb_dens_profile_adj
+# It evaluates equation (37) of the US76, the empirical expression for
+# the flux term vi/(Di+K) used in the number-density equation (eq 35).
+
+
+@pytest.mark.parametrize(("height", "expected"), TABLE_7_O_VALUES)
+def test_flux_term_atomic_oxygen_between_86_and_97_km(height, expected):
+    """Both terms of eq (37) are active for 86 <= Z <= 97 km (US76, p. 5)."""
+    assert env.nb_dens_profile_adj(
+        TABLE_7_O, height) == pytest.approx(expected, rel=1e-9)
+
+
+@pytest.mark.parametrize(("height", "expected"), TABLE_7_O_ABOVE_CUTOFF_VALUES)
+def test_flux_term_atomic_oxygen_above_97_km(height, expected):
+    """Above 97 km, qi is zero: only the first term of eq (37) remains."""
+    assert env.nb_dens_profile_adj(
+        TABLE_7_O, height) == pytest.approx(expected, rel=1e-9)
+
+
+def test_flux_term_qi_cutoff_is_inclusive_and_abrupt():
+    """97 km itself still uses the second term; just above, it drops it."""
+    at_boundary = env.nb_dens_profile_adj(TABLE_7_O, O_QI_CUTOFF)
+    just_above = env.nb_dens_profile_adj(TABLE_7_O, 97000.0001)
+    assert at_boundary == pytest.approx(-1.6319106255205214e-4, rel=1e-9)
+    assert just_above == pytest.approx(-1.631910612359096e-4, rel=1e-9)
+    assert at_boundary != pytest.approx(just_above, rel=1e-9)
+
+
+@pytest.mark.parametrize("coeff", [TABLE_7_O2, TABLE_7_AR, TABLE_7_HE])
+def test_flux_term_is_zero_at_86_km_for_species_without_second_term(coeff):
+    """Qi and Ui were chosen so vi/(Di+K) is exactly zero at 86 km.
+
+    US76, p. 13: the quantity vi/(Di+K) "becomes zero at exactly 86
+    km" for O2, Ar, and He.
+    """
+    assert env.nb_dens_profile_adj(coeff, 86000.0) == 0.0
+
+
+@pytest.mark.parametrize(("coeff", "height", "expected"),
+                          NO_SECOND_TERM_VALUES)
+def test_flux_term_matches_us76_for_species_without_second_term(
+        coeff, height, expected):
+    """Only the first term of eq (37) applies when qi = 0."""
+    assert env.nb_dens_profile_adj(
+        coeff, height) == pytest.approx(expected, rel=1e-9)
+
+
+@pytest.mark.parametrize("coeff", [TABLE_7_O2, TABLE_7_AR, TABLE_7_HE])
+@pytest.mark.parametrize(
+    "height", [86000.0, 90000.0, 150000.0, 500000.0, 1000000.0])
+def test_flux_term_never_evaluates_the_unused_ui_and_wi(coeff, height):
+    """The values ui and wi are None when qi = 0: must not be touched."""
+    env.nb_dens_profile_adj(coeff, height)  # must not raise TypeError
+
+
+def test_flux_term_atomic_oxygen_peaks_in_magnitude_at_86_km():
+    """All six coefficients of O maximize |vi/(Di+K)| at Z = 86 km.
+
+    US76, p. 13: "For atomic oxygen, however, all six of these
+    coefficients contribute to maximizing this quantity for Z = 86 km."
+    """
+    below = abs(env.nb_dens_profile_adj(TABLE_7_O, 85500.0))
+    at_86_km = abs(env.nb_dens_profile_adj(TABLE_7_O, 86000.0))
+    above = abs(env.nb_dens_profile_adj(TABLE_7_O, 86500.0))
+    assert at_86_km > below
+    assert at_86_km > above
+
+
+@pytest.mark.parametrize(
+    "coeff", [TABLE_7_O, TABLE_7_O2, TABLE_7_AR, TABLE_7_HE])
+def test_flux_term_vanishes_far_from_the_turbopause(coeff):
+    """The flux-correction term is negligible at the top of the model."""
+    assert abs(env.nb_dens_profile_adj(coeff, 1000000.0)) < 1e-10
+
+
+@pytest.mark.parametrize("coeff", list(env.env_const.table_7.values()))
+@pytest.mark.parametrize(
+    "height", [86000.0, 90000.0, 97000.0, 150000.0, 500000.0, 1000000.0])
+def test_flux_term_runs_for_every_species_of_the_project(coeff, height):
+    """The project's own table_7 must not crash the function.
+
+    Regression check for the None values of ui/wi (O2, Ar, He) and for
+    the qi cutoff of O, at any height covered by the model.
+    """
+    assert np.isfinite(env.nb_dens_profile_adj(coeff, height))
