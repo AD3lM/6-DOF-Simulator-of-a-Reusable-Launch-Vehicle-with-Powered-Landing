@@ -13,6 +13,7 @@ import warnings
 import numpy as np
 import pytest
 
+import dof_3.constants as env_const
 import dof_3.environment as env
 
 # --- Set of examples for testing ---
@@ -1834,6 +1835,35 @@ def test_optimal_heights_wrong_type_raises(nb_points, precision):
     """Both arguments must be integers."""
     with pytest.raises(TypeError):
         env.optimal_heights_number_density_N2(nb_points, precision)
+
+
+# optimal_grid_N2 (stored in constants.py)
+
+def test_stored_optimal_grid_is_up_to_date():
+    """The .npy file must match what the functions compute today.
+
+    If this fails, the table 5 or the grid functions changed: regenerate
+    dof_3/data/optimal_grid_N2_901_20001.npy.
+    """
+    heights = env.optimal_heights_number_density_N2(901, 20001)
+    expected = env.grid_number_density_N2(heights)
+    stored = env_const.optimal_grid_N2
+    assert stored.shape == expected.shape
+    assert stored[:, 0] == pytest.approx(expected[:, 0], rel=1e-12)
+    assert stored[:, 1] == pytest.approx(expected[:, 1], rel=1e-12)
+
+
+def test_stored_optimal_grid_is_a_usable_read_only_constant():
+    """Properties that the interpolation relies on, and no accidental edit."""
+    stored = env_const.optimal_grid_N2
+    assert stored.shape == (901, 2)
+    assert not stored.flags.writeable
+    assert np.all(np.isfinite(stored))
+    assert np.all(stored[:, 1] > 0)
+    assert np.all(np.diff(stored[:, 0]) > 0)
+    assert stored[0, 0] == 86000
+    assert stored[-1, 0] == 1000000
+    assert 100000 in stored[:, 0]
 
 
 # interpolate_number_density_N2

@@ -8,6 +8,10 @@ Description: The constants here are for the different models and
              different models.
 """
 
+from pathlib import Path
+
+import numpy as np
+
 #=======================
 #         US76
 #=======================
@@ -144,3 +148,9 @@ table_9 = [
     7.5817e10
 ]
 discontinuity_points = 100000
+# Optimal grid of the N2 number density: 901 heights, mesh of 20001 points.
+# Columns: height (m), number density (m^-3). Read only: it is a constant.
+optimal_grid_N2 = np.load(
+    Path(__file__).parent / "data" / "optimal_grid_N2_901_20001.npy"
+)
+optimal_grid_N2.flags.writeable = False
