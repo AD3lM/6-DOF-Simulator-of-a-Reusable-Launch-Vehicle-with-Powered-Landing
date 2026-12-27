@@ -27,7 +27,7 @@ M_He  = 4.0026   # kg/kmol
 M_Kr  = 83.80    # kg/kmol
 M_Xe  = 131.30   # kg/kmol
 M_CH4 = 16.04303 # kg/kmol
-M_H2  = 20.1594  # kg/kmol
+M_H2  = 2.01594  # kg/kmol
 avogadro_Na = 6.022169e26 # kmol^-1
 gas_R = 8.31432e3 # Nm/(kmol*K)
 
@@ -101,6 +101,7 @@ T9 = 240.0 # K
 lambda_exptemp = 0.00001875 # L_k9 / (T_inf - T_10) = 0.012 / (1000 - 360)
 T10 = 360.0     # K
 T_inf = 1000.0  # K
+T_zero = 273.15
 
 #=======================
 #       PRESSURE
@@ -122,6 +123,17 @@ eddy_diff_coef_regions = [
     115000, # meters
     1000000 # meters
 ]
+# A set of species dependent, thermal diffusion coefficients and two other 
+# sets of species dependent constants.
+table_6 = {
+#   "Specie": [alpha_i, a_i, b_i]
+    "N2": [0.00, None, None],
+    "O": [0.00, 6.986E20, 0.750],
+    "O2": [0.00, 4.863E20, 0.750],
+    "Ar": [0.00, 4.487E20, 0.870],
+    "He": [-0.40, 1.700E21, 0.691],
+    "H": [-0.25, 3.305E21, 0.500],
+}
 # Values of six sets of species dependant coefficients 
 # applicable to the empirical expression representing the flux 
 # term in the equation for number density of the four species 
@@ -154,3 +166,5 @@ optimal_grid_N2 = np.load(
     Path(__file__).parent / "data" / "optimal_grid_N2_901_20001.npy"
 )
 optimal_grid_N2.flags.writeable = False
+diffusing_through_N2 = ["O", "O2"]
+diffusing_through_N2_O_O2 = ["Ar", "He"]
