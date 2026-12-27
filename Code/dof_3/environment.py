@@ -18,6 +18,10 @@ import scipy.integrate as integrate
 import dof_3.constants as env_const
 import tools.checking as check
 
+# TODO: At the end of the implementation of the environment, compute the 
+# time of execution, reduce it, and ensure the checkings are made only 
+# once before all of the computation.
+
 # =================================
 #             ALTITUDE
 # =================================
@@ -515,8 +519,7 @@ def _eddy_coeff_region_c(Z: int | float | np.number) -> int:
     check.check_type([Z], (int, float, np.number))
     check.check_interval([Z], [
         [env_const.eddy_diff_coef_regions[2], 
-         np.nextafter(env_const.eddy_diff_coef_regions[3], 
-                      env_const.eddy_diff_coef_regions[3] - 1)]
+         env_const.eddy_diff_coef_regions[3]]
         ])
 
     return 0
@@ -525,7 +528,8 @@ def _eddy_coeff_region_c(Z: int | float | np.number) -> int:
 REGIONS_EDDY = {
     env_const.eddy_diff_coef_regions[1]: _eddy_coeff_region_a,
     env_const.eddy_diff_coef_regions[2]: _eddy_coeff_region_b,
-    env_const.eddy_diff_coef_regions[3]: _eddy_coeff_region_c
+    np.nextafter(env_const.eddy_diff_coef_regions[3], 
+                 np.inf): _eddy_coeff_region_c
 }
 
 def _eddy_coeff_diff(
@@ -551,8 +555,7 @@ def _eddy_coeff_diff(
     check.check_type([Z], (int, float, np.number))
     check.check_interval([Z], [
         [env_const.eddy_diff_coef_regions[0], 
-         np.nextafter(env_const.eddy_diff_coef_regions[3], 
-                      env_const.eddy_diff_coef_regions[3] - 1)]
+         env_const.eddy_diff_coef_regions[3]]
         ])
 
     # Calling the function matching the geometric height
@@ -593,7 +596,7 @@ def number_density_N2(
         g = _gravitational_acceleration(x)
         T = temperature_us76(x)
         M = env_const.M_o if x <= env_const.discontinuity_points \
-        else env_const.M_N2
+        else env_const.table_3["N2"][0]
         return (M * g / (Rstar * T))
 
     # Variables
@@ -759,7 +762,7 @@ def optimal_heights_number_density_N2(
                             env_const.discontinuity_points, 
                             env_const.table_5[5][0], 
                             precision_above_disc,
-                            env_const.M_N2
+                            env_const.table_3["N2"][0]
                         )
     
     # Number of interval
@@ -863,7 +866,7 @@ def nb_dens_profile_adj(
 def _molecular_diff_coeff(
         specie: str,
         height: int | float | np.number
-    ) -> int | float | np.number:
+        ) -> int | float | np.number:
     """Molecular diffusion coefficient of the ith specie.
 
     Implement equation 8 of the US76 standard for the height dependent, 
@@ -878,6 +881,10 @@ def _molecular_diff_coeff(
     Returns:
         The molecular diffusion coefficient for the specified specie 
         and height.
+
+    Raises: 
+        ValueError: If the specie specified is not accepted by the standard.
+
     """
     # Variables
     species_dep_const = env_const.table_6[specie]
@@ -900,19 +907,64 @@ def _molecular_diff_coeff(
 
     return a_i / sigma_ni * (T / env_const.T_zero)**b_i
 
-def _f():
-    """Implement the 36 equation
+# def _mean_molecular_weight(
+#         species: list,
+#         height: int | float | np.number
+#         ) -> int | float | np.number:
+#     """Compute the mean molecular weight.
+#     
+#     Implments equation 20 of t he US76 standard.
+#     
+#     Args:
+#         species: list of the species used for the calculation.
+#         height: The specified height.
+# 
+#     Returns:
+#         The mean molecular weight of the air for the species considered, 
+#         in kg/kmol.
+#     """
+#     for specie in species:
+#         Mi = env_const.table_3[specie][0]
+#         # TODO: ni and return and special case with O
+
+def _f_eq36(
+        specie: str, 
+        height: int | float | np.number
+        ) -> int | float | np.number:
+    """Implement the 36 equation.
+
+    This is a function of the height that is used to compute the number 
+    density of species for the equation 35. This is a hot function so 
+    checkings will be done before. Arguments are assumed right.
+    For O and O2 only, the mean molecular weight is equal to Average molar 
+    mass of air at sea level below 100km, and to the N2 molar mass above 
+    100km.
     
-    we need:
-        - g : ok
-        - R*: ok
-        - T: ok
-        - Di: not implemented
-        - K: not implemented
-        - Mi: given
-        - M: not implemented, don't know how to do it
-        - alpha_i: given
+    Args:
+        specie: The specified specie for the function.
+        height: The specified height.
+
+    Returns:
+        The value of this function f at the specified height, in m**{-1}
     """
+    # Variables
+    g = _gravitational_acceleration(height)
+    Rstar = env_const.gas_R
+    T = temperature_us76(height)
+    Di = _molecular_diff_coeff(specie, height)
+    K = _eddy_coeff_diff(height)
+    if specie != "O":
+        table3_entry = env_const.table_3[specie]
+        Mi = table3_entry[0]
+    else :
+        Mi = env_const.M_O
+    M_N2 = env_const.table_3["N2"][0]
+    M = env_const.M_o if height <= env_const.discontinuity_points else M_N2
+    alpha_i = env_const.table_6[specie][0]
+    dT_dZ = _temperature_gradient(height)
+
+    return g / (Rstar * T) * (Di / (Di + K)) \
+            * (Mi + M * K / Di + (alpha_i * Rstar / g) * dT_dZ)
 
 def _number_density():
     """Implement the 35 equation
