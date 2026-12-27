@@ -259,6 +259,22 @@ GRID_CASES = [
 # n(N2) at 86 km, Table 9 (m^-3).
 N2_AT_86_KM = 1.129794e20
 
+# Molecular weight (kg/kmol) and fractional volume of the dry air at sea
+# level, Table 3 of the US76: "specie": (M, F).
+TABLE_3_AIR = {
+    "N2": (28.0134, 0.78084),
+    "O2": (31.9988, 0.209476),
+    "Ar": (39.948, 0.00934),
+    "CO2": (44.00995, 0.000314),
+    "Ne": (20.183, 0.00001818),
+    "He": (4.0026, 0.00000524),
+    "Kr": (83.80, 0.00000114),
+    "Xe": (131.30, 0.000000087),
+    "CH4": (16.04303, 0.000002),
+    "H2": (2.01594, 0.0000005),
+}
+M_SEA_LEVEL = 28.9644  # kg/kmol, mean molecular weight M0 (US76, 1.2.4)
+
 # Molecular diffusion (US76, eq 8 and table 6): D = a / n * (T / 273.15)^b
 # with a in m^-1 s^-1 and n the number density of the gas the species
 # diffuses through. "Specie": (a_i, b_i).
@@ -269,6 +285,14 @@ TABLE_6_DIFFUSION = {
     "He": (1.700e21, 0.691),
 }
 ICE_POINT = 273.15  # K, the reference temperature of eq 8
+
+# Eq 36 of the US76 for O and O2 (alpha_i = 0, table 6). Mi of O2 is in the
+# table 3; the one of atomic oxygen is not in the standard: it is the
+# atomic weight used by the project.
+R_STAR = 8314.32  # N m / (kmol K), table 2
+G_ZERO = 9.80665  # m/s², table 2
+F_SPECIES_MASSES = {"O": 15.999, "O2": 31.9988}  # kg/kmol
+F_SPECIES = list(F_SPECIES_MASSES)
 
 # (Z geometric in m, T in K, n(N2) in m^-3) at heights where both the
 # temperature (table 5 and Table VIII) and N2 (Table VIII) are tabulated.
@@ -1183,9 +1207,9 @@ def test_eddy_region_b_just_below_115_km_is_tiny():
     assert 0.0 <= value < 1e-3
 
 
-@pytest.mark.parametrize("z", [115000.0, 300000.0, 999999.0])
+@pytest.mark.parametrize("z", [115000.0, 300000.0, 999999.0, 1000000.0])
 def test_eddy_region_c_is_zero(z):
-    """Equation 7c: no eddy diffusion for 115 <= Z < 1000 km."""
+    """Equation 7c: no eddy diffusion for 115 <= Z <= 1000 km."""
     assert env._eddy_coeff_region_c(z) == 0
 
 
@@ -1206,11 +1230,37 @@ def test_eddy_coefficient_is_decreasing_and_never_negative():
     assert min(values) >= 0.0
 
 
-@pytest.mark.parametrize(("name", "low", "high"), EDDY_FUNCTIONS)
+@pytest.mark.parametrize(("name", "low", "high"), EDDY_FUNCTIONS[:2])
 def test_eddy_upper_bound_is_excluded(name, low, high):
-    """The regions of the US76 are half-open: Z is below the upper bound."""
+    """Regions A and B are half-open: Z is below the upper bound."""
     with pytest.raises(ValueError, match="interval"):
         getattr(env, name)(high)
+
+
+def test_eddy_region_c_includes_1000_km():
+    """The top of the model, 1000 km, belongs to the region C: K = 0."""
+    assert env._eddy_coeff_region_c(1000000.0) == 0
+    assert env._eddy_coeff_region_c(1000000) == 0
+
+
+@pytest.mark.parametrize("z", [1000000.5, 1000001.0, 2.0e6])
+def test_eddy_region_c_above_1000_km_raises(z):
+    """Above the model, the region C refuses the height."""
+    with pytest.raises(ValueError, match="interval"):
+        env._eddy_coeff_region_c(z)
+
+
+@pytest.mark.parametrize("z", [1000000, 1000000.0, np.float64(1000000)])
+def test_eddy_coefficient_is_available_at_1000_km(z):
+    """The model goes up to 1000 km: K is 0 there, as in the region C."""
+    assert env._eddy_coeff_diff(z) == 0
+
+
+@pytest.mark.parametrize("z", [1000000.5, 1000001.0, 2.0e6])
+def test_eddy_coefficient_above_1000_km_raises(z):
+    """Above the model, K is refused."""
+    with pytest.raises(ValueError, match="interval"):
+        env._eddy_coeff_diff(z)
 
 
 @pytest.mark.parametrize(("name", "low", "high"), EDDY_FUNCTIONS)
@@ -1614,8 +1664,8 @@ def test_n2_grid_nan_raises(nan):
 # cumulative integral of sqrt(|L''|) and L = ln(n(N2)).
 
 # (lower bound, upper bound, mesh points, molar mass) of the two zones.
-ZONE_BELOW = (86000, 100000, 20001, 28.9644)
-ZONE_ABOVE = (100000, 1000000, 20001, 28.0134)
+ZONE_BELOW = (86000, 100000, 20001, M_SEA_LEVEL)
+ZONE_ABOVE = (100000, 1000000, 20001, TABLE_3_AIR["N2"][0])
 
 ZONES = {}
 
@@ -2165,9 +2215,28 @@ def test_diffusion_constants_match_table_6(specie):
     assert (a_i, b_i) == TABLE_6_DIFFUSION[specie]
 
 
+@pytest.mark.parametrize("specie", list(TABLE_3_AIR))
+def test_table_3_molecular_weights_and_fractions(specie):
+    """The project's table_3 is the table 3 of the standard."""
+    assert env.env_const.table_3[specie] == list(TABLE_3_AIR[specie])
+
+
+def test_table_3_has_no_other_species():
+    """Nothing is missing, nothing is added."""
+    assert set(env.env_const.table_3) == set(TABLE_3_AIR)
+
+
+def test_sea_level_molecular_weight():
+    """M0 is the mean of table 3 (eq 21), which gives 28.9644 kg/kmol."""
+    mean = (sum(m * f for m, f in TABLE_3_AIR.values())
+            / sum(f for _, f in TABLE_3_AIR.values()))
+    assert env.env_const.M_o == M_SEA_LEVEL
+    assert mean == pytest.approx(M_SEA_LEVEL, rel=1e-4)
+
+
 def test_diffusion_reference_temperature_is_the_ice_point():
     """The 273.15 K of eq 8."""
-    assert env.env_const.T_zero_absolute == ICE_POINT
+    assert env.env_const.T_zero == ICE_POINT
 
 
 @pytest.mark.parametrize("specie", DIFFUSION_SPECIES)
@@ -2292,6 +2361,142 @@ def test_diffusion_nan_height_raises(height):
 def test_diffusion_of_argon_and_helium_is_available(specie):
     """Ar and He diffuse through N2 + O + O2: a positive finite value."""
     value = env._molecular_diff_coeff(specie, 150000.0)
+    assert np.isfinite(value)
+    assert value > 0
+
+# _f_eq36
+
+def eddy_from_the_standard(height):
+    """Eq 7a, 7b and 7c of the US76 (height in m, K in m²/s)."""
+    z_km = height / 1000.0
+    if z_km < 95.0:
+        return 1.2e3
+    if z_km < 115.0:
+        return 1.2e3 * np.exp(1.0 - 400.0 / (400.0 - (z_km - 95.0) ** 2))
+    return 0.0
+
+
+def f_from_the_standard(specie, height, temperature, density):
+    """Eq 36 of the US76 with alpha_i = 0 (O and O2), from the tables.
+
+    g from eq 17, K from eq 7, D from eq 8, M = M0 up to 100 km and
+    M(N2) above.
+    """
+    g = G_ZERO * (R0 / (R0 + height)) ** 2
+    d_i = diffusion_from_the_standard(specie, temperature, density)
+    k = eddy_from_the_standard(height)
+    m = M_SEA_LEVEL if height <= 100000.0 else TABLE_3_AIR["N2"][0]
+    m_i = F_SPECIES_MASSES[specie]
+    return (g / (R_STAR * temperature) * d_i / (d_i + k)
+            * (m_i + m * k / d_i))
+
+
+@pytest.mark.parametrize("specie", F_SPECIES)
+@pytest.mark.parametrize(("height", "temperature", "density"),
+                         DIFFUSION_POINTS)
+def test_f_matches_eq_36_with_the_standard_tables(
+        specie, height, temperature, density):
+    """The function equals eq 36 fed with the US76 tables (rel 2e-3)."""
+    expected = f_from_the_standard(specie, height, temperature, density)
+    assert env._f_eq36(specie, height) == pytest.approx(expected, rel=2e-3)
+
+
+@pytest.mark.parametrize("specie", F_SPECIES)
+@pytest.mark.parametrize("height", [120000.0, 150000.0, 300000.0, 1000000.0])
+def test_f_is_the_barometric_term_above_120_km(specie, height):
+    """K = 0 and alpha_i = 0: f = g * Mi / (R* T), diffusive equilibrium."""
+    g = G_ZERO * (R0 / (R0 + height)) ** 2
+    expected = (g * F_SPECIES_MASSES[specie]
+                / (R_STAR * env.temperature_us76(height)))
+    assert env._f_eq36(specie, height) == pytest.approx(expected, rel=1e-3)
+
+
+@pytest.mark.parametrize("specie", F_SPECIES)
+@pytest.mark.parametrize("height", [86000.0, 90000.0, 94000.0])
+def test_f_is_the_mixed_atmosphere_term_below_95_km(specie, height):
+    """K >> D: f is close to g * M0 / (R* T), the hydrostatic term."""
+    g = G_ZERO * (R0 / (R0 + height)) ** 2
+    expected = g * M_SEA_LEVEL / (R_STAR * env.temperature_us76(height))
+    assert env._f_eq36(specie, height) == pytest.approx(expected, rel=2e-2)
+
+
+def test_f_ratio_of_o_to_o2_above_120_km_is_the_ratio_of_masses():
+    """The only difference is Mi."""
+    for height in (120000.0, 400000.0, 900000.0):
+        ratio = env._f_eq36("O", height) / env._f_eq36("O2", height)
+        assert ratio == pytest.approx(15.999 / 31.9988, rel=1e-9)
+
+
+@pytest.mark.parametrize("specie", F_SPECIES)
+def test_f_jumps_at_100_km_because_m_changes(specie):
+    """M goes from M0 to M(N2) at 100 km: f is smaller right above."""
+    below = env._f_eq36(specie, 100000.0)
+    above = env._f_eq36(specie, np.nextafter(100000.0, np.inf))
+    assert above < below
+    assert above / below == pytest.approx(0.97, abs=0.02)
+
+
+@pytest.mark.parametrize("specie", F_SPECIES)
+def test_f_decreases_with_height(specie):
+    """The inverse of the scale height decreases from 86 to 1000 km."""
+    heights = np.linspace(86000.0, 1000000.0, 600)
+    values = np.array([env._f_eq36(specie, z) for z in heights])
+    assert np.all(values > 0)
+    assert np.all(np.diff(values) < 0)
+
+
+@pytest.mark.parametrize("specie", F_SPECIES)
+def test_f_scale_height_at_86_km_is_about_5_6_km(specie):
+    """1 / f is R* T / (g M): about 5.6 km at 86 km (T = 186.87 K)."""
+    assert 1.0 / env._f_eq36(specie, 86000.0) == pytest.approx(
+        5600.0, rel=3e-2)
+
+
+@pytest.mark.parametrize("specie", F_SPECIES)
+@pytest.mark.parametrize("height", [
+    86000, 100000, 250000.5, np.float32(150000), np.float64(300000),
+    np.int64(500000), 1000000])
+def test_f_accepts_numeric_heights(specie, height):
+    """The height may be an int, a float or a numpy number."""
+    value = env._f_eq36(specie, height)
+    assert np.isfinite(value)
+    assert value > 0
+
+
+@pytest.mark.parametrize("specie", F_SPECIES)
+def test_f_does_not_depend_on_the_type_of_the_height(specie):
+    """The same height as an int or as a float gives the same value."""
+    assert env._f_eq36(specie, 120000) == pytest.approx(
+        env._f_eq36(specie, 120000.0), rel=1e-12)
+
+
+@pytest.mark.parametrize("specie", ["H", "N2"])
+def test_f_rejects_species_not_handled(specie):
+    """H and N2 do not follow eq 36 with eq 8 here."""
+    with pytest.raises(ValueError, match="not accepted"):
+        env._f_eq36(specie, 100000.0)
+
+
+@pytest.mark.parametrize("height", [85999.0, 0.0, -1.0, 1000001.0, 2.0e6])
+def test_f_outside_the_model_raises(height):
+    """Below 86 km or above 1000 km, the height is refused."""
+    with pytest.raises(ValueError, match="interval"):
+        env._f_eq36("O2", height)
+
+
+@pytest.mark.parametrize("height", NAN_VALUES)
+def test_f_nan_height_raises(height):
+    """A nan height is refused."""
+    with pytest.raises(ValueError, match=r".+"):
+        env._f_eq36("O2", height)
+
+
+@pytest.mark.xfail(strict=True, reason="Ar and He are not implemented yet "
+                   "(need the mean molecular weight of N2, O and O2)")
+@pytest.mark.parametrize("specie", ["Ar", "He"])
+def test_f_of_argon_and_helium_is_available(specie):
+    """Ar and He follow eq 36 too: a positive finite value."""
+    value = env._f_eq36(specie, 150000.0)
     assert np.isfinite(value)
     assert value > 0
 
