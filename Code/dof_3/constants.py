@@ -18,30 +18,25 @@ import numpy as np
 
 # Category I
 boltzman_k = 1.380622E-23 # Nm/K
-M_N2  = 28.0134  # kg/kmol
-M_O2  = 31.9988  # kg/kmol
-M_Ar  = 39.948   # kg/kmol
-M_CO2 = 44.00995 # kg/kmol
-M_Ne  = 20.183   # kg/kmol
-M_He  = 4.0026   # kg/kmol
-M_Kr  = 83.80    # kg/kmol
-M_Xe  = 131.30   # kg/kmol
-M_CH4 = 16.04303 # kg/kmol
-M_H2  = 2.01594  # kg/kmol
+table_3 = {
+#   "specie": [molecular weight, fractionnal volume] at sea level dry air
+    "N2":  [28.0134, 0.78084],      # kg/kmol, dimensionless
+    "O2":  [31.9988, 0.209476],     # kg/kmol, dimensionless
+    "Ar":  [39.948, 0.00934],       # kg/kmol, dimensionless
+    "CO2": [44.00995, 0.000314],    # kg/kmol, dimensionless
+    "Ne":  [20.183, 0.00001818],    # kg/kmol, dimensionless
+    "He":  [4.0026, 0.00000524],    # kg/kmol, dimensionless
+    "Kr":  [83.80, 0.00000114],     # kg/kmol, dimensionless
+    "Xe":  [131.30, 0.000000087],   # kg/kmol, dimensionless
+    "CH4": [16.04303, 0.000002],    # kg/kmol, dimensionless
+    "H2":  [2.01594, 0.0000005]     # kg/kmol, dimensionless
+}
+M_O = 15.999 # kg/kmol, it cames from 
+# https://www.ciaaw.org/abridged-atomic-weights.htm
 avogadro_Na = 6.022169e26 # kmol^-1
 gas_R = 8.31432e3 # Nm/(kmol*K)
 
 # Category II
-F_N2  = 0.78084     # dimensionless
-F_O2  = 0.209476    # dimensionless
-F_Ar  = 0.00934     # dimensionless
-F_CO2 = 0.000314    # dimensionless
-F_Ne  = 0.00001818  # dimensionless
-F_He  = 0.00000524  # dimensionless
-F_Kr  = 0.00000114  # dimensionless
-F_Xe  = 0.000000087 # dimensionless
-F_CH4 = 0.000002    # dimensionless
-F_H2  = 0.0000005   # dimensionless
 g_o = 9.80665 # m/s²
 g_o_prime = 9.80665 # m²/(s²*m)
 geopotential_heights = {
