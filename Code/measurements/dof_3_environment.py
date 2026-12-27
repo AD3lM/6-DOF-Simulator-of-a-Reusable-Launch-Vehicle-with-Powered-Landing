@@ -292,7 +292,7 @@ def FIGURES_grid_number_density_N2_interpolation(
             (env_const.table_5[0][0], env_const.discontinuity_points,
              5000, env_const.M_o),
             (env_const.discontinuity_points, env_const.table_5[5][0],
-             20001, env_const.M_N2)))
+             20001, env_const.table_3["N2"][0])))
     theoretical_minimum = integral**2 / (8 * (nb_heights - 1)**2)
 
     colors = ["blue", "red", "green", "orange", "purple", "brown"]
