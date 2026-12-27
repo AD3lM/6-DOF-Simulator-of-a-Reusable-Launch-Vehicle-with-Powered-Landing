@@ -860,15 +860,45 @@ def nb_dens_profile_adj(
     else:
         return first_part
 
-def _Di():
-    """Implement the 8 equation
+def _molecular_diff_coeff(
+        specie: str,
+        height: int | float | np.number
+    ) -> int | float | np.number:
+    """Molecular diffusion coefficient of the ith specie.
 
-    we need:
-        - ai : given
-        - bi : given
-        - T : implemented
-        - sigma ni: not implemented
+    Implement equation 8 of the US76 standard for the height dependent, 
+    molecular diffusion coefficient of the ith species.
+    This is a hot function so checkings will be done before. Arguments are 
+    assumed right.
+
+    Args:
+        specie: The ith species.
+        height: The height at which we evaluate it.
+
+    Returns:
+        The molecular diffusion coefficient for the specified specie 
+        and height.
     """
+    # Variables
+    species_dep_const = env_const.table_6[specie]
+    a_i = species_dep_const[1]
+    b_i = species_dep_const[2]
+    T = temperature_us76(height)
+
+    # sigma_ni is species dependent
+    if specie in env_const.diffusing_through_N2:
+        sigma_ni = interpolate_number_density_N2(
+            height, env_const.optimal_grid_N2
+            )
+   # elif specie in env_const.diffusing_through_N2_O_O2:
+   #     # TODO : for He and Ar, and check what to do for H by comparing the 
+   # gap
+   #     pass
+    else:
+        raise ValueError(f"The specie {specie} is not accepted for this" 
+                         "function. Only O, O2, Ar and He are.")
+
+    return a_i / sigma_ni * (T / env_const.T_zero)**b_i
 
 def _f():
     """Implement the 36 equation
