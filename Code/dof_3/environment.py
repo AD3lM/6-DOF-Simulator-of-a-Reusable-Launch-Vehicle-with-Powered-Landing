@@ -817,42 +817,39 @@ def optimal_heights_number_density_N2(
     intervals = []
     I_list = []
     inverted = []
+    inverted_concatenate = []
 
     # Zones where the functions are continuous
     if specie == "O":
-        discontinuity_points = [
-            env_const.discontinuity_point_1,
-            env_const.discontinuity_point_2
-        ]
         zone_boundaries = [
             env_const.discontinuity_point_1,
             env_const.discontinuity_point_2,
             env_const.table_5[5][0]
         ]
     else:
-        discontinuity_points = [env_const.discontinuity_point_1]
         zone_boundaries = [
                     env_const.discontinuity_point_1,
                     env_const.table_5[5][0]
                 ]
 
     # Operations on the zones
-    for discontinuity_point in discontinuity_points:
+    for prev_zone, zone in zip(zone_boundaries[:1], zone_boundaries[1:]):
         precision_per_zone.append(round(
-            (discontinuity_point - env_const.table_5[0][0]) * precision \
+            (zone - prev_zone) * precision \
             / (env_const.table_5[5][0] - env_const.table_5[0][0])
             )
         )
 
     # For N2 only the formula is different and M is used
     if specie == "N2":
-        for boundary, precision in zip(zone_boundaries, precision_per_zone):
-            M = env_const.M_o if boundary == discontinuity_points[0]\
+        for boundary, precision_zone \
+        in zip(zone_boundaries, precision_per_zone):
+            M = env_const.M_o if boundary == env_const.discontinuity_point_1\
                               else env_const.table_3["N2"][0]
             phi, heights = _operations_on_zone(
                                 prev_boundary, 
                                 boundary, 
-                                precision,
+                                precision_zone,
                                 M,
                                 specie
                             )
@@ -866,11 +863,12 @@ def optimal_heights_number_density_N2(
 
     # Same formula for the rest of the species
     else:
-        for boundary, precision in zip(zone_boundaries, precision_per_zone):
+        for boundary, precision_zone \
+        in zip(zone_boundaries, precision_per_zone):
             phi, heights = _operations_on_zone(
                                 prev_boundary, 
                                 boundary, 
-                                precision,
+                                precision_zone,
                                 None,
                                 specie
                             )
@@ -884,23 +882,19 @@ def optimal_heights_number_density_N2(
 
     
     # Number of interval
-    I_first = phi_per_zone[0][-1]
-    I_last = phi_per_zone[-1][-1]
-    I_phi_prev = phi_per_zone[0][0]
-    I_list.append(I_first)
-    for phi in phi_per_zone[1:]:
+    I_sum = sum(phi[-1] for phi in phi_per_zone)
+    for phi in phi_per_zone[:1]:
         I_phi = phi[-1]
 
         # Saving data
-        intervals.append(round(
-                    (nb_points - 1) * (I_phi - I_phi_prev) \
-                    / (I_first + I_last)
-                )
+        intervals.append(round((nb_points - 1) * I_phi / I_sum)
             )
         I_list.append(I_phi)
 
-        # To prepare the next interval
-        I_phi_prev = I_phi
+    # Adding the last element
+    nb_points_left = sum(nb_points for nb_points in intervals)
+    intervals.append(nb_points_left)
+    I_list.append(phi_per_zone[-1][-1])
 
     # Inverting
     for interval, I, phi, heights in \
@@ -909,7 +903,11 @@ def optimal_heights_number_density_N2(
         inverted.append(np.interp(evenly_spaced, phi, heights))
 
     # Concatenating the zones
-    optimal_heights = np.concatenate((inverted))
+    inverted_concatenate.append(inverted[0])
+    for zone_inverted in inverted[1:]:
+        inverted_concatenate.append(zone_inverted[1:])
+
+    optimal_heights = np.concatenate(inverted_concatenate)
 
     return optimal_heights
   
