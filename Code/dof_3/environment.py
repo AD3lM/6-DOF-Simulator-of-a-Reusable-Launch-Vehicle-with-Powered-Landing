@@ -666,12 +666,11 @@ def _inside_integral_eq35(
     # Variable
     specie_coeff = env_const.table_7[specie]
 
-    if specie != "N2":
-        part_1 = _f_eq36(height, specie)
-        part_2 = nb_dens_profile_adj(height, specie_coeff) 
-        return part_1 + part_2
-    else:
-        return None
+    # Part of the computation
+    part_1 = _f_eq36(height, specie)
+    part_2 = nb_dens_profile_adj(height, specie_coeff) 
+
+    return part_1 + part_2
 
 def _operations_on_zone(
         lower_bound: int, 
@@ -725,7 +724,8 @@ def _operations_on_zone(
     else:
         for height in height_thinLprimegrid:
             # L'
-            Lprime_thin_grid.append(_inside_integral_eq35(height, specie))
+            Lprime_thin_grid.append(-_inside_integral_eq35(height, specie)
+                                    - Tprime/T)
 
     # Computing L"
     Lsecond_thing_grid = np.gradient(
