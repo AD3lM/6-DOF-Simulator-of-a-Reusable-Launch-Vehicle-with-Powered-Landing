@@ -677,21 +677,23 @@ def _operations_on_zone(
         lower_bound: int, 
         upper_bound: int, 
         mesh_points: int,
-        M: float
+        M: float,
+        specie: str
         ) -> tuple[np.ndarray, np.ndarray]:
-    """Makes operations on the two continuous zone for the N2 density number 
+    """Makes operations on the two continuous zone for the density number 
     grid.
 
     Compute the L' grid precisely, then computing L", the weights and then 
     the phi function which helps determine the optimal height grid spacing 
-    to ensure minimal error for any density number N2 computes at any height.
+    to ensure minimal error for any density number computed at any height.
 
     Args:
         lower_bound: The lower bound of the interval defining the L' grid. 
         upper_bound: The upper bound of the interval defining the L' grid.
         mesh_points: Number of points of the L' grid. 20001 is optimal.
-        M: Molar mass of N2 of the coresponding zone. (discontinuity point).
-
+        M: Molar mass of the coresponding zone. (discontinuity point).
+        specie: The specie treated.
+        
     Returns:
         The phi function and the height grid, in this order.
 
@@ -711,14 +713,19 @@ def _operations_on_zone(
     height_thinLprimegrid = np.linspace(lower_bound, upper_bound, mesh_points)
     Lprime_thin_grid = []
 
-    for height in height_thinLprimegrid:
-        # Variables
-        g = _gravitational_acceleration(height)
-        Rstar = env_const.gas_R
-        T = temperature_us76(height)
-        Tprime = _temperature_gradient(height)
-        # L'
-        Lprime_thin_grid.append(-((M * g / (Rstar * T)) + Tprime/T))
+    if specie == "N2":
+        for height in height_thinLprimegrid:
+            # Variables
+            g = _gravitational_acceleration(height)
+            Rstar = env_const.gas_R
+            T = temperature_us76(height)
+            Tprime = _temperature_gradient(height)
+            # L'
+            Lprime_thin_grid.append(-((M * g / (Rstar * T)) + Tprime/T))
+    else:
+        for height in height_thinLprimegrid:
+            # L'
+            Lprime_thin_grid.append(_inside_integral_eq35(height, specie))
 
     # Computing L"
     Lsecond_thing_grid = np.gradient(
