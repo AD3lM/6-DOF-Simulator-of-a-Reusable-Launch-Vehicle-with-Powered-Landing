@@ -494,7 +494,7 @@ def _eddy_coeff_region_a(Z: int | float | np.number) -> int:
          np.nextafter(env_const.eddy_diff_coef_regions[1], 
                       env_const.eddy_diff_coef_regions[1] - 1)]
         ])
-    return 1200
+    return 120
 
 def _eddy_coeff_region_b(
         Z: int | float | np.number
@@ -509,7 +509,7 @@ def _eddy_coeff_region_b(
         ])
 
     # Variable
-    K7 = 1200
+    K7 = 120
 
     return K7 * np.exp(1 - 400000000 / (400000000 - (Z - 95000)**2))
 
@@ -595,7 +595,7 @@ def number_density_N2(
     def integrand(x, Rstar):
         g = _gravitational_acceleration(x)
         T = temperature_us76(x)
-        M = env_const.M_o if x <= env_const.discontinuity_points \
+        M = env_const.M_o if x <= env_const.discontinuity_point_1 \
         else env_const.table_3["N2"][0]
         return (M * g / (Rstar * T))
 
@@ -607,7 +607,7 @@ def number_density_N2(
     T = temperature_us76(Z)
     
     integral_z = integrate.quad(integrand, Z7, Z, args=(Rstar,), 
-                                points=[env_const.discontinuity_points])
+                                points=[env_const.discontinuity_point_1])
 
     return nb_dens_N2_7 * (T7 / T) * np.exp(-integral_z[0])
 
@@ -748,18 +748,18 @@ def optimal_heights_number_density_N2(
 
     # Operations on the zones
     precision_below_disc = round(
-            (env_const.discontinuity_points - env_const.table_5[0][0]) * precision \
+            (env_const.discontinuity_point_1 - env_const.table_5[0][0]) * precision \
             / (env_const.table_5[5][0] - env_const.table_5[0][0])
         )
     precision_above_disc = precision - precision_below_disc
     phi_below100, heights_below100 = _operations_on_zone(
                         env_const.table_5[0][0], 
-                        env_const.discontinuity_points, 
+                        env_const.discontinuity_point_1, 
                         precision_below_disc,
                         env_const.M_o
                     )
     phi_above100, heights_above100 = _operations_on_zone(
-                            env_const.discontinuity_points, 
+                            env_const.discontinuity_point_1, 
                             env_const.table_5[5][0], 
                             precision_above_disc,
                             env_const.table_3["N2"][0]
@@ -825,8 +825,8 @@ def interpolate_number_density_N2(
     return np.exp(np.interp(height, heights_grid, number_density_grid))
 
 def nb_dens_profile_adj(
-        specie_coeff: list, 
-        height: int | float | np.number
+        height: int | float | np.number,
+        specie_coeff: list
         ) -> int | float | np.number:
     """Implement the empirical equation (37).
 
@@ -836,7 +836,7 @@ def nb_dens_profile_adj(
     are assumed passed before.
 
     Args:
-        specie_coeff: Coefficient for the specified species.
+        specie_coeff: Coefficient for the specified species from table 7.
         height: Height at which to evaluates the equation.
 
     Returns:
@@ -907,29 +907,49 @@ def _molecular_diff_coeff(
 
     return a_i / sigma_ni * (T / env_const.T_zero)**b_i
 
-# def _mean_molecular_weight(
-#         species: list,
-#         height: int | float | np.number
-#         ) -> int | float | np.number:
-#     """Compute the mean molecular weight.
-#     
-#     Implments equation 20 of t he US76 standard.
-#     
-#     Args:
-#         species: list of the species used for the calculation.
-#         height: The specified height.
-# 
-#     Returns:
-#         The mean molecular weight of the air for the species considered, 
-#         in kg/kmol.
-#     """
-#     for specie in species:
-#         Mi = env_const.table_3[specie][0]
-#         # TODO: ni and return and special case with O
+def _Mi(specie: str) -> int | float | np.number:
+    """Return the correct Mi for the specie."""
+    if specie != "O":
+        table3_entry = env_const.table_3[specie]
+        Mi = table3_entry[0]
+    else :
+        Mi = env_const.M_O
+    return Mi
+
+def _mean_molecular_weight(
+        species: list,
+        height: int | float | np.number
+        ) -> int | float | np.number:
+    """Compute the mean molecular weight.
+    
+    Implments equation 20 of the US76 standard.
+    
+    Args:
+        species: list of the species used for the calculation.
+        height: The specified height.
+
+    Returns:
+        The mean molecular weight of the air and O for the species 
+        considered, in kg/kmol.
+    """
+    sum_niMi = 0.0
+    sum_ni = 0.0
+    for specie in species:
+        Mi = _Mi(specie)
+        ni = _number_density(specie, height) if specie != "N2" \
+                                else interpolate_number_density_N2(
+                                        height, 
+                                        env_const.optimal_grid_N2
+                                    )
+        sum_niMi += ni * Mi
+        sum_ni += ni
+
+    return sum_niMi / sum_ni
+        
 
 def _f_eq36(
-        specie: str, 
-        height: int | float | np.number
+        height: int | float | np.number,
+        specie: str
         ) -> int | float | np.number:
     """Implement the 36 equation.
 
@@ -951,33 +971,63 @@ def _f_eq36(
     g = _gravitational_acceleration(height)
     Rstar = env_const.gas_R
     T = temperature_us76(height)
-    Di = _molecular_diff_coeff(specie, height)
-    K = _eddy_coeff_diff(height)
-    if specie != "O":
-        table3_entry = env_const.table_3[specie]
-        Mi = table3_entry[0]
-    else :
-        Mi = env_const.M_O
-    M_N2 = env_const.table_3["N2"][0]
-    M = env_const.M_o if height <= env_const.discontinuity_points else M_N2
     alpha_i = env_const.table_6[specie][0]
     dT_dZ = _temperature_gradient(height)
+    K = _eddy_coeff_diff(height)
+    Mi = _Mi(specie)
+    M_N2 = env_const.table_3["N2"][0]
 
-    return g / (Rstar * T) * (Di / (Di + K)) \
-            * (Mi + M * K / Di + (alpha_i * Rstar / g) * dT_dZ)
+    if K != 0:
+        # M
+        if height > env_const.discontinuity_point_1:
+            if specie in ["O", "O2"]:
+                M = M_N2
+            elif specie in ["Ar", "He"]:
+                M = _mean_molecular_weight(["N2", "O", "O2"], height)
+        else:
+            M = env_const.M_o
+        Di = _molecular_diff_coeff(specie, height)
 
-def _number_density(specie: str):
-    """Implement the 35 equation
+        return g / (Rstar * T) * (Di / (Di + K)) \
+                * (Mi + M * K / Di + (alpha_i * Rstar / g) * dT_dZ)
+    else:
+        # K=0 -> Di / (Di + K) = 1 and M * K / Di = 0
+        return g / (Rstar * T) * (Mi + (alpha_i * Rstar / g) * dT_dZ)
+
+def _number_density(specie: str, height: int | float | np.number):
+    """Compute the number density for the different species.
+
+    It implements the equation 35 from the standard US76 for the 4 species :
+    O, O2, Ar and He. N2 is already implemented in a separate function
+    called _number_density_N2. 
     
-    we need:
-        - ni7 : given
-        - T7  : implemented 
-        - T   : implemented
-        - Z7  : given
-        - Z   : parameter of this function
-        - f(Z): not implemented
-        - nu_i / (Di + K) : not implemented
+    Args:
+        specie: The specie we compute the number density of.
+        height: The specified height at which we compute the number density.
+
+    Returns:
+        The number density for a specie at a specified height, in m**{-3}.
     """
+    # Variables
+    n_i7 = env_const.table_9[specie]
+    T_7 = env_const.T7
+    T = temperature_us76(height)
+    Z7 = env_const.table_5[0][0]
+
+    # Function to integrate
+    def _f(Z, specie):
+        return _f_eq36(Z, specie) \
+            + nb_dens_profile_adj(Z, env_const.table_7[specie])
+
+    # Integral
+    integral, _ = integrate.quad(_f, Z7, height, args=(specie,), 
+                                points=[
+                                    env_const.discontinuity_point_1,
+                                    env_const.discontinuity_point_2
+                                    ],
+                                epsabs=1e-6)
+
+    return n_i7 * (T_7 / T) * np.exp(-integral)
 
 def _sum_number_densities():
     """Make the sum of the number densities
