@@ -699,7 +699,9 @@ def _Lprime_thin_grid(
     Returns:
         The grid of L'.
     """
-    # Result
+    # Variables
+    T = temperature_us76(height)
+    Tprime = _temperature_gradient(height)
     Lprime_thin_grid = []
 
     # Particular case for N2
@@ -708,8 +710,6 @@ def _Lprime_thin_grid(
             # Variables
             g = _gravitational_acceleration(height)
             Rstar = env_const.gas_R
-            T = temperature_us76(height)
-            Tprime = _temperature_gradient(height)
             # L'
             Lprime_thin_grid.append(-((M * g / (Rstar * T)) + Tprime/T))
 
