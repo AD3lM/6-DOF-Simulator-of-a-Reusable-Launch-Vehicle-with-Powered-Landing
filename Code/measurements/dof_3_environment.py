@@ -11,6 +11,7 @@ Description: Measurements tests to have data on time of execution,
 
 # Library
 import time
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -459,8 +460,52 @@ def TESTS_grid_number_density_interpolation(
 
 # --- Execution ---
 
-errors_points_measurements = np.linspace(
-    env_const.table_5[0][0], 
-    env_const.table_5[5][0], 
-    500)
-TESTS_grid_number_density_interpolation(901, 20001, errors_points_measurements)
+# errors_points_measurements = np.linspace(
+#     env_const.table_5[0][0], 
+#     env_const.table_5[5][0], 
+#     500)
+# TESTS_grid_number_density_interpolation(901, 20001, errors_points_measurements)
+
+# ----------------------------------------------------------------------
+#                 NUMBER DENSITY SPECIES GRID CONSTRUCTOR
+# ----------------------------------------------------------------------
+# This is not for measurement but only functions to creates/recreates 
+# optimal grid if needed, to test different parameters for example.
+# ----------------------------------------------------------------------
+
+def grid_number_density_constructor(
+    nb_heights: int, 
+    precision: int,
+    specie: str
+    ) -> np.ndarray:
+    """Creates the optimal grid for the specified specie."""
+    optimal_height_grid = env.optimal_heights_number_density(
+        nb_heights, 
+        precision,
+        specie
+        )
+
+    optimal_grid_number_density = env.grid_number_density(
+        optimal_height_grid, specie
+        )
+
+    return optimal_grid_number_density
+
+def save_grid(grid: np.ndarray, directory: str, file_name: str) -> Path:
+    """Save a grid in a .npy file."""
+    path = Path(directory) / file_name
+    if path.suffix != ".npy":
+        path = path.with_suffix(".npy")
+    np.save(path, grid)
+
+    return path
+
+grid_N2 = grid_number_density_constructor(901, 20001, "N2")
+grid_O2 = grid_number_density_constructor(901, 20001, "O2")
+grid_O  = grid_number_density_constructor(901, 20001, "O")
+
+directory = None # Put your own directory here
+
+save_grid(grid_N2, directory, "optimal_grid_N2_901_20001")
+save_grid(grid_O2, directory, "optimal_grid_O2_901_20001")
+save_grid(grid_O, directory, "optimal_grid_O_901_20001")
