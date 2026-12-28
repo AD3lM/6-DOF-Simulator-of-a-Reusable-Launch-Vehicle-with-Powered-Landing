@@ -345,6 +345,40 @@ ZONE_LIMITS = {
     "O2": [86000, 100000, 1000000],
 }
 
+# (Z geometric in m, n(Ar) in m^-3, n(He) in m^-3) read in the Table VIII of
+# the US76 (pages 210 to 215), given with four significant digits.
+TABLE_VIII_AR_HE = [
+    (86500.0, 1.236e18, 6.976e14),
+    (87000.0, 1.130e18, 6.422e14),
+    (88000.0, 9.437e17, 5.453e14),
+    (89000.0, 7.880e17, 4.647e14),
+    (90000.0, 6.574e17, 3.976e14),
+    (95000.0, 2.583e17, 1.973e14),
+    (100000.0, 9.501e16, 1.133e14),
+    (105000.0, 3.299e16, 7.633e13),
+    (110000.0, 1.046e16, 5.821e13),
+    (120000.0, 1.366e15, 3.888e13),
+    (130000.0, 3.458e14, 2.972e13),
+    (140000.0, 1.205e14, 2.449e13),
+    (150000.0, 5.000e13, 2.106e13),
+    (160000.0, 2.321e13, 1.861e13),
+    (170000.0, 1.163e13, 1.676e13),
+    (180000.0, 6.162e12, 1.530e13),
+    (190000.0, 3.401e12, 1.410e13),
+    (200000.0, 1.938e12, 1.310e13),
+    (250000.0, 1.546e11, 9.690e12),
+    (300000.0, 1.568e10, 7.566e12),
+    (350000.0, 1.771e9, 6.038e12),
+    (400000.0, 2.124e8, 4.868e12),
+    (450000.0, 2.658e7, 3.948e12),
+    (500000.0, 3.445e6, 3.215e12),
+    (600000.0, 6.351e4, 2.154e12),
+    (700000.0, 1.313e3, 1.461e12),
+    (800000.0, 3.027e1, 1.001e12),
+    (900000.0, 7.742e-1, 6.933e11),
+    (1000000.0, 2.188e-2, 4.850e11),
+]
+
 # (Z geometric in m, T in K, n(N2) in m^-3) at heights where both the
 # temperature (table 5 and Table VIII) and N2 (Table VIII) are tabulated.
 DIFFUSION_POINTS = [
@@ -2418,8 +2452,6 @@ def test_diffusion_nan_height_raises(height):
         env._molecular_diff_coeff("O", height)
 
 
-@pytest.mark.xfail(strict=True, reason="Ar and He need n(O) and n(O2), "
-                   "not implemented yet")
 @pytest.mark.parametrize("specie", ["Ar", "He"])
 def test_diffusion_of_argon_and_helium_is_available(specie):
     """Ar and He diffuse through N2 + O + O2: a positive finite value."""
@@ -2558,8 +2590,6 @@ def test_f_nan_height_raises(height):
         env._f_eq36(height, "O2")
 
 
-@pytest.mark.xfail(strict=True, reason="Ar and He are not implemented yet "
-                   "(need the mean molecular weight of N2, O and O2)")
 @pytest.mark.parametrize("specie", ["Ar", "He"])
 def test_f_of_argon_and_helium_is_available(specie):
     """Ar and He follow eq 36 too: a positive finite value."""
@@ -2715,7 +2745,6 @@ def test_number_density_nan_height_raises(height):
         env._number_density("O2", height)
 
 
-@pytest.mark.xfail(strict=True, reason="Ar and He are not implemented yet")
 @pytest.mark.parametrize("specie", ["Ar", "He"])
 def test_number_density_of_argon_and_helium_is_available(specie):
     """Ar and He follow eq 35 too: a positive finite value."""
@@ -2995,10 +3024,117 @@ def test_optimal_heights_unknown_specie_raises(specie):
         env.optimal_heights_number_density(300, PRECISION, specie)
 
 
-@pytest.mark.xfail(strict=True, reason="Ar and He are not implemented yet")
 @pytest.mark.parametrize("specie", ["Ar", "He"])
 def test_optimal_heights_of_argon_and_helium_are_available(specie):
     """Ar and He follow eq 35: 100 km is their only limit."""
     heights = env.optimal_heights_number_density(300, PRECISION, specie)
     assert heights.shape == (300,)
     assert np.count_nonzero(heights == 100000) == 1
+
+
+# Ar and He: number density against the Table VIII
+
+def stored_grid(specie):
+    """Grid of the species, as kept in constants.py."""
+    return env_const.grid_species[specie]
+
+
+@pytest.mark.parametrize(("specie", "column"), [("Ar", 1), ("He", 2)])
+@pytest.mark.parametrize("row", TABLE_VIII_AR_HE)
+def test_number_density_of_ar_and_he_matches_table_viii(specie, column, row):
+    """The densities of Ar and He are those of the Table VIII (rel 1e-3)."""
+    assert number_density(specie, row[0]) == pytest.approx(
+        row[column], rel=1e-3)
+
+
+@pytest.mark.parametrize(("specie", "column"), [("Ar", 1), ("He", 2)])
+@pytest.mark.parametrize("row", TABLE_VIII_AR_HE)
+def test_stored_grid_of_ar_and_he_matches_table_viii(specie, column, row):
+    """Interpolating the stored grid also gives the table (rel 1e-3)."""
+    value = env.interpolate_number_density(row[0], stored_grid(specie))
+    assert value == pytest.approx(row[column], rel=1e-3)
+
+
+def test_grid_species_holds_the_five_species():
+    """N2, O, O2, Ar and He each have their grid in constants.py."""
+    assert set(env_const.grid_species) == {"N2", "O", "O2", "Ar", "He"}
+
+
+@pytest.mark.parametrize("specie", ["N2", "O", "O2", "Ar", "He"])
+def test_grid_species_are_read_only_constants(specie):
+    """A grid is a constant: no accidental edit."""
+    assert not env_const.grid_species[specie].flags.writeable
+
+
+@pytest.mark.parametrize("specie", ["Ar", "He"])
+def test_stored_grid_of_ar_and_he_is_usable(specie):
+    """Properties that the interpolation relies on."""
+    grid = stored_grid(specie)
+    assert grid.shape == (901, 2)
+    assert np.all(np.isfinite(grid))
+    assert np.all(grid[:, 1] > 0)
+    assert np.all(np.diff(grid[:, 0]) > 0)
+    assert grid[0, 0] == 86000
+    assert grid[-1, 0] == 1000000
+    assert 100000 in grid[:, 0]
+    assert grid[0, 1] == pytest.approx(TABLE_9_AT_86_KM[specie], rel=1e-6)
+
+
+@pytest.mark.parametrize("specie", ["Ar", "He"])
+def test_stored_grid_of_ar_and_he_is_up_to_date(specie):
+    """The file holds the optimal heights and the densities computed today.
+
+    All the heights are checked, and one density out of 45 (the whole grid
+    would take more than a minute).
+    """
+    grid = stored_grid(specie)
+    heights = env.optimal_heights_number_density(901, 20001, specie)
+    assert grid[:, 0] == pytest.approx(heights, rel=1e-12)
+    for height, value in grid[::45]:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            assert value == pytest.approx(
+                env._number_density(specie, float(height)), rel=1e-6)
+
+
+@pytest.mark.parametrize("specie", ["Ar", "He"])
+def test_ar_and_he_decrease_with_height(specie):
+    """Table VIII: the densities of Ar and He decrease from 86 to 1000 km."""
+    values = [number_density(specie, float(z))
+              for z in np.linspace(86000.0, 1000000.0, 30)]
+    assert all(a > b for a, b in zip(values, values[1:], strict=False))
+
+
+def test_helium_becomes_more_abundant_than_argon_between_150_and_170_km():
+    """Table VIII: Ar is above He at 100 and 150 km, below it at 170 km."""
+    for height in (100000.0, 150000.0):
+        assert number_density("Ar", height) > number_density("He", height)
+    assert number_density("He", 170000.0) > number_density("Ar", 170000.0)
+
+
+@pytest.mark.parametrize("specie", ["Ar", "He"])
+@pytest.mark.parametrize("height", [90000.0, 105000.0, 200000.0, 300000.0])
+def test_lprime_of_ar_and_he_is_the_derivative_of_ln_n(specie, height):
+    """L' is the slope of ln(n) (eq 35), as for O and O2.
+
+    The heights avoid the limits (86, 100, 115 km), where the centered
+    difference crosses a kink or the model bounds.
+    """
+    delta = 500.0
+    slope = (np.log(env._number_density(specie, height + delta))
+             - np.log(env._number_density(specie, height - delta))) \
+        / (2 * delta)
+    assert env._Lprime_thin_grid(specie, [height], None)[0] == pytest.approx(
+        slope, rel=5e-3)
+
+
+@pytest.mark.parametrize("specie", ["Ar", "He"])
+def test_diffusion_of_ar_and_he_follows_eq_8_with_the_sum_of_the_densities(
+        specie):
+    """D = a / (n(N2) + n(O) + n(O2)) * (T / 273.15)^b at 86 km (eq 8)."""
+    total = sum(TABLE_9_AT_86_KM[name] for name in ("N2", "O", "O2"))
+    _, a_i, b_i = env_const.table_6[specie]
+    expected = a_i / total * (env.temperature_us76(86000.0)
+                              / env_const.T_zero)**b_i
+    assert env._molecular_diff_coeff(specie, 86000.0) == pytest.approx(
+        expected, rel=1e-4)
