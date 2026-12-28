@@ -178,17 +178,18 @@ GRADIENT_CHECK_POINTS = [
     130000.0, 150000.0, 300000.0, 600000.0, 999000.0,
 ]
 
-# (Z geometric in m, K in m²/s), equations 7a to 7c (Z in km in 7b).
+# (Z geometric in m, K in m²/s), equations 7a to 7c (Z in km in 7b), with
+# K7 = 1.2e2 m²/s (US76, p. 4 and eq 7a).
 EDDY_VALUES = [
-    (86000.0, 1200.0),
-    (90000.0, 1200.0),
-    (95000.0, 1200.0),
-    (96000.0, 1196.9962),
-    (100000.0, 1122.6084),
-    (105000.0, 859.8376),
-    (110000.0, 331.7437),
-    (112000.0, 88.8077),
-    (114000.0, 0.1146),
+    (86000.0, 120.0),
+    (90000.0, 120.0),
+    (95000.0, 120.0),
+    (96000.0, 119.69962),
+    (100000.0, 112.26084),
+    (105000.0, 85.98376),
+    (110000.0, 33.17437),
+    (112000.0, 8.88077),
+    (114000.0, 0.01146),
     (115000.0, 0.0),
     (120000.0, 0.0),
     (500000.0, 0.0),
@@ -262,7 +263,8 @@ TABLE_9_AT_86_KM = {
     "O": 8.6e16,
     "O2": 3.030898e19,
     "Ar": 1.351400e18,
-    "He": 7.5817e10,
+    # Table 9 prints 10^10, a typo: the Table VIII gives 7.582e14 at 86 km.
+    "He": 7.5817e14,
 }
 N2_AT_86_KM = TABLE_9_AT_86_KM["N2"]
 
@@ -300,6 +302,39 @@ R_STAR = 8314.32  # N m / (kmol K), table 2
 G_ZERO = 9.80665  # m/s², table 2
 F_SPECIES_MASSES = {"O": 15.999, "O2": 31.9988}  # kg/kmol
 F_SPECIES = list(F_SPECIES_MASSES)
+
+# (Z geometric in m, n(O) in m^-3, n(O2) in m^-3) read in the Table VIII of
+# the US76 (pages 210 to 215), given with four significant digits.
+TABLE_VIII_O_O2 = [
+    (86500.0, 9.939e16, 2.772e19),
+    (87000.0, 1.147e17, 2.535e19),
+    (88000.0, 1.513e17, 2.120e19),
+    (89000.0, 1.952e17, 1.772e19),
+    (90000.0, 2.443e17, 1.479e19),
+    (95000.0, 4.365e17, 5.830e18),
+    (100000.0, 4.298e17, 2.151e18),
+    (110000.0, 2.303e17, 2.621e17),
+    (120000.0, 9.275e16, 4.395e16),
+    (130000.0, 4.625e16, 1.375e16),
+    (140000.0, 2.729e16, 5.702e15),
+    (150000.0, 1.780e16, 2.750e15),
+    (160000.0, 1.238e16, 1.460e15),
+    (170000.0, 8.996e15, 8.277e14),
+    (180000.0, 6.747e15, 4.921e14),
+    (190000.0, 5.181e15, 3.031e14),
+    (200000.0, 4.050e15, 1.918e14),
+    (250000.0, 1.388e15, 2.482e13),
+    (300000.0, 5.433e14, 3.942e12),
+    (350000.0, 2.249e14, 6.850e11),
+    (400000.0, 9.584e13, 1.252e11),
+    (450000.0, 4.164e13, 2.368e10),
+    (500000.0, 1.836e13, 4.607e9),
+    (600000.0, 3.707e12, 1.880e8),
+    (700000.0, 7.840e11, 8.410e6),
+    (800000.0, 1.732e11, 4.105e5),
+    (900000.0, 3.989e10, 2.177e4),
+    (1000000.0, 9.562e9, 1.251e3),
+]
 
 # (Z geometric in m, T in K, n(N2) in m^-3) at heights where both the
 # temperature (table 5 and Table VIII) and N2 (Table VIII) are tabulated.
@@ -1182,7 +1217,7 @@ def test_eddy_coefficient_values(z, expected):
 @pytest.mark.parametrize("z", [86000.0, 90000.0, 94999.0])
 def test_eddy_region_a_is_constant(z):
     """Equation 7a: K = 1.2e2 m²/s for 86 <= Z < 95 km."""
-    assert env._eddy_coeff_region_a(z) == 1200
+    assert env._eddy_coeff_region_a(z) == 120
 
 
 @pytest.mark.parametrize(("z", "expected"), EDDY_VALUES[2:9])
@@ -1195,7 +1230,7 @@ def test_eddy_region_b_formula():
     """K = K7 * exp(1 - 400 / (400 - (Z - 95)^2)), Z in km."""
     z = 103000.0
     km = z / 1000
-    expected = 1200 * np.exp(1 - 400 / (400 - (km - 95) ** 2))
+    expected = 120 * np.exp(1 - 400 / (400 - (km - 95) ** 2))
     assert env._eddy_coeff_region_b(z) == pytest.approx(expected, rel=1e-12)
 
 
@@ -2297,20 +2332,20 @@ def test_diffusion_increases_with_height(specie):
 
 
 @pytest.mark.parametrize("specie", DIFFUSION_SPECIES)
-@pytest.mark.parametrize("height", [86000.0, 90000.0, 95000.0])
-def test_diffusion_is_negligible_against_eddy_below_95_km(specie, height):
-    """Fig 1 and page 7: below 90 km, D is small compared with K."""
-    assert env._molecular_diff_coeff(specie, height) < 0.05 * (
+@pytest.mark.parametrize("height", [86000.0, 88000.0, 90000.0])
+def test_diffusion_is_small_against_eddy_up_to_90_km(specie, height):
+    """Fig 1 and page 7: up to 90 km, D is small compared with K."""
+    assert env._molecular_diff_coeff(specie, height) < 0.1 * (
         env._eddy_coeff_diff(height))
 
 
 @pytest.mark.parametrize("specie", DIFFUSION_SPECIES)
-def test_diffusion_crosses_eddy_between_100_and_115_km(specie):
-    """Fig 1: D is below K at 100 km and above it at 115 km."""
+def test_diffusion_crosses_eddy_between_100_and_106_km(specie):
+    """Fig 1: D is below K at 100 km and above it at 106 km."""
     assert env._molecular_diff_coeff(specie, 100000.0) < (
         env._eddy_coeff_diff(100000.0))
-    assert env._molecular_diff_coeff(specie, 115000.0) > (
-        env._eddy_coeff_diff(115000.0))
+    assert env._molecular_diff_coeff(specie, 106000.0) > (
+        env._eddy_coeff_diff(106000.0))
 
 
 @pytest.mark.parametrize("specie", DIFFUSION_SPECIES)
@@ -2388,9 +2423,9 @@ def eddy_from_the_standard(height):
     """Eq 7a, 7b and 7c of the US76 (height in m, K in m²/s)."""
     z_km = height / 1000.0
     if z_km < 95.0:
-        return 1.2e3
+        return 1.2e2
     if z_km < 115.0:
-        return 1.2e3 * np.exp(1.0 - 400.0 / (400.0 - (z_km - 95.0) ** 2))
+        return 1.2e2 * np.exp(1.0 - 400.0 / (400.0 - (z_km - 95.0) ** 2))
     return 0.0
 
 
@@ -2430,12 +2465,12 @@ def test_f_is_the_barometric_term_above_120_km(specie, height):
 
 
 @pytest.mark.parametrize("specie", F_SPECIES)
-@pytest.mark.parametrize("height", [86000.0, 90000.0, 94000.0])
-def test_f_is_the_mixed_atmosphere_term_below_95_km(specie, height):
+@pytest.mark.parametrize("height", [86000.0, 87000.0])
+def test_f_is_the_mixed_atmosphere_term_close_to_86_km(specie, height):
     """K >> D: f is close to g * M0 / (R* T), the hydrostatic term."""
     g = G_ZERO * (R0 / (R0 + height)) ** 2
     expected = g * M_SEA_LEVEL / (R_STAR * env.temperature_us76(height))
-    assert env._f_eq36(height, specie) == pytest.approx(expected, rel=2e-2)
+    assert env._f_eq36(height, specie) == pytest.approx(expected, rel=3e-2)
 
 
 def test_f_ratio_of_o_to_o2_above_120_km_is_the_ratio_of_masses():
@@ -2456,8 +2491,12 @@ def test_f_jumps_at_100_km_because_m_changes(specie):
 
 @pytest.mark.parametrize("specie", F_SPECIES)
 def test_f_decreases_with_height(specie):
-    """The inverse of the scale height decreases from 86 to 1000 km."""
-    heights = np.linspace(86000.0, 1000000.0, 600)
+    """The inverse of the scale height decreases from 92 to 1000 km.
+
+    Between 86 and 91 km, T is constant and D / (D + K) grows, which makes
+    f of O2 (heavier than M) rise very slightly: not tested there.
+    """
+    heights = np.linspace(92000.0, 1000000.0, 600)
     values = np.array([env._f_eq36(z, specie) for z in heights])
     assert np.all(values > 0)
     assert np.all(np.diff(values) < 0)
@@ -2518,3 +2557,158 @@ def test_f_of_argon_and_helium_is_available(specie):
     assert np.isfinite(value)
     assert value > 0
 
+
+# _number_density
+
+NUMBER_DENSITY_CACHE = {}
+
+
+def number_density(specie, height):
+    """Compute and keep the number density, the integral being slow."""
+    key = (specie, height)
+    if key not in NUMBER_DENSITY_CACHE:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            NUMBER_DENSITY_CACHE[key] = env._number_density(specie, height)
+    return NUMBER_DENSITY_CACHE[key]
+
+
+@pytest.mark.parametrize(("specie", "column"), [("O", 1), ("O2", 2)])
+@pytest.mark.parametrize("row", TABLE_VIII_O_O2)
+def test_number_density_matches_table_viii(specie, column, row):
+    """The densities of O and O2 are those of the Table VIII (rel 1e-3).
+
+    The table gives four significant digits: its rounding is below 5e-4.
+    """
+    assert number_density(specie, row[0]) == pytest.approx(
+        row[column], rel=1e-3)
+
+
+@pytest.mark.parametrize("specie", F_SPECIES)
+def test_number_density_at_86_km_is_the_boundary_value(specie):
+    """At Z7 the integral is zero: n_i,7 of the table 9, with T7 / T = 1.
+
+    T(86 km) of the function and T7 = 186.8673 K differ by 2e-8 (T7 is
+    rounded in the standard).
+    """
+    assert number_density(specie, 86000.0) == pytest.approx(
+        TABLE_9_AT_86_KM[specie], rel=1e-6)
+
+
+@pytest.mark.parametrize("specie", F_SPECIES)
+def test_number_density_is_positive_and_finite(specie):
+    """A number density is a positive number."""
+    for height in np.linspace(86000.0, 1000000.0, 12):
+        value = number_density(specie, float(height))
+        assert np.isfinite(value)
+        assert value > 0
+
+
+def test_atomic_oxygen_peaks_at_97_km():
+    """Page 14: the extra term of O creates a maximum at 97 km."""
+    heights = np.arange(94000.0, 100001.0, 500.0)
+    values = np.array([number_density("O", float(z)) for z in heights])
+    assert heights[np.argmax(values)] == 97000.0
+
+
+def test_atomic_oxygen_increases_up_to_97_km_then_decreases():
+    """O grows from 86 to 97 km, then decreases up to 1000 km."""
+    below = [number_density("O", z) for z in (86000.0, 90000.0, 95000.0,
+                                              97000.0)]
+    above = [number_density("O", z) for z in (97000.0, 100000.0, 120000.0,
+                                              200000.0, 500000.0, 1000000.0)]
+    assert all(a < b for a, b in zip(below, below[1:], strict=False))
+    assert all(a > b for a, b in zip(above, above[1:], strict=False))
+
+
+def test_molecular_oxygen_decreases_with_height():
+    """O2 has no maximum: it decreases from 86 to 1000 km."""
+    values = [number_density("O2", float(z))
+              for z in np.linspace(86000.0, 1000000.0, 30)]
+    assert all(a > b for a, b in zip(values, values[1:], strict=False))
+
+
+@pytest.mark.parametrize("specie", F_SPECIES)
+@pytest.mark.parametrize("height", [97000.0, 100000.0])
+def test_number_density_is_continuous_at_the_breakpoints(specie, height):
+    """No jump at 97 km (end of the second term of O) and at 100 km (M)."""
+    below = env._number_density(specie, height - 1.0)
+    above = env._number_density(specie, height + 1.0)
+    assert above == pytest.approx(below, rel=1e-3)
+
+
+def test_atomic_oxygen_becomes_more_abundant_than_n2_between_150_and_200_km():
+    """Table VIII: O is below N2 at 150 km and above it at 200 km."""
+    assert number_density("O", 150000.0) < env.number_density_N2(150000.0)
+    assert number_density("O", 200000.0) > env.number_density_N2(200000.0)
+
+
+def test_molecular_oxygen_stays_below_n2():
+    """O2 never exceeds N2 between 86 and 1000 km (Table VIII)."""
+    for height in (86000.0, 100000.0, 150000.0, 300000.0, 1000000.0):
+        assert number_density("O2", height) < env.number_density_N2(height)
+
+
+@pytest.mark.parametrize("specie", F_SPECIES)
+@pytest.mark.parametrize("height", [
+    86000, 100000, 250000.5, np.float32(150000), np.float64(300000),
+    np.int64(500000), 1000000])
+def test_number_density_accepts_numeric_heights(specie, height):
+    """The height may be an int, a float or a numpy number."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        value = env._number_density(specie, height)
+    assert np.isfinite(value)
+    assert value > 0
+
+
+@pytest.mark.parametrize("specie", F_SPECIES)
+def test_number_density_does_not_depend_on_the_type_of_the_height(specie):
+    """The same height as an int or as a float gives the same value."""
+    assert env._number_density(specie, 120000) == pytest.approx(
+        number_density(specie, 120000.0), rel=1e-9)
+
+
+@pytest.mark.parametrize("specie", F_SPECIES)
+@pytest.mark.parametrize("height", [
+    86000.0, 97000.0, 100000.0, 150000.0, 175000.0, 225000.0, 250000.0,
+    400000.0, 700000.0, 1000000.0])
+def test_number_density_has_no_integration_warning(specie, height):
+    """The integration converges without any warning.
+
+    175, 225 and 250 km used to raise a roundoff warning for O with the
+    default tolerances of quad.
+    """
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        env._number_density(specie, height)
+
+
+@pytest.mark.parametrize("specie", ["H", "N2"])
+def test_number_density_rejects_species_not_handled(specie):
+    """H and N2 have their own equations (39 and 38)."""
+    with pytest.raises((ValueError, KeyError)):
+        env._number_density(specie, 100000.0)
+
+
+@pytest.mark.parametrize("height", [85999.0, 0.0, -1.0, 1000001.0, 2.0e6])
+def test_number_density_outside_the_model_raises(height):
+    """Below 86 km or above 1000 km, the height is refused."""
+    with pytest.raises(ValueError, match="interval"):
+        env._number_density("O2", height)
+
+
+@pytest.mark.parametrize("height", NAN_VALUES)
+def test_number_density_nan_height_raises(height):
+    """A nan height is refused."""
+    with pytest.raises(ValueError, match=r".+"):
+        env._number_density("O2", height)
+
+
+@pytest.mark.xfail(strict=True, reason="Ar and He are not implemented yet")
+@pytest.mark.parametrize("specie", ["Ar", "He"])
+def test_number_density_of_argon_and_helium_is_available(specie):
+    """Ar and He follow eq 35 too: a positive finite value."""
+    value = env._number_density(specie, 150000.0)
+    assert np.isfinite(value)
+    assert value > 0
