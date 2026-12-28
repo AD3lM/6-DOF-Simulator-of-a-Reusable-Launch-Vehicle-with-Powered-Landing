@@ -826,8 +826,8 @@ def optimal_heights_number_density_N2(
     if specie == "O":
         zone_boundaries = [
             env_const.table_5[0][0],
-            env_const.discontinuity_point_1,
             env_const.discontinuity_point_2,
+            env_const.discontinuity_point_1,
             env_const.table_5[5][0]
         ]
     else:
@@ -848,7 +848,7 @@ def optimal_heights_number_density_N2(
     # For N2 only the formula is different and M is used
     if specie == "N2":
         for boundary, precision_zone \
-        in zip(zone_boundaries, precision_per_zone):
+        in zip(zone_boundaries[1:], precision_per_zone):
             M = env_const.M_o if boundary == env_const.discontinuity_point_1\
                               else env_const.table_3["N2"][0]
             phi, heights = _operations_on_zone(
@@ -869,7 +869,7 @@ def optimal_heights_number_density_N2(
     # Same formula for the rest of the species
     else:
         for boundary, precision_zone \
-        in zip(zone_boundaries, precision_per_zone):
+        in zip(zone_boundaries[1:], precision_per_zone):
             phi, heights = _operations_on_zone(
                                 prev_boundary, 
                                 boundary, 
@@ -884,7 +884,6 @@ def optimal_heights_number_density_N2(
 
             # To prepare the next zone
             prev_boundary = boundary
-
     
     # Number of interval
     I_sum = sum(phi[-1] for phi in phi_per_zone)
