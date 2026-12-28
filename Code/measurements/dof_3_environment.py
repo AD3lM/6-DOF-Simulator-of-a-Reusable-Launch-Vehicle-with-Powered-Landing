@@ -289,9 +289,9 @@ def FIGURES_grid_number_density_N2_interpolation(
     integral = sum(
         env._operations_on_zone(lower, upper, mesh, molar_mass)[0][-1]
         for lower, upper, mesh, molar_mass in (
-            (env_const.table_5[0][0], env_const.discontinuity_points,
+            (env_const.table_5[0][0], env_const.discontinuity_point_1,
              5000, env_const.M_o),
-            (env_const.discontinuity_points, env_const.table_5[5][0],
+            (env_const.discontinuity_point_1, env_const.table_5[5][0],
              20001, env_const.table_3["N2"][0])))
     theoretical_minimum = integral**2 / (8 * (nb_heights - 1)**2)
 
