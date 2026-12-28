@@ -699,9 +699,7 @@ def _Lprime_thin_grid(
     Returns:
         The grid of L'.
     """
-    # Variables
-    T = temperature_us76(height)
-    Tprime = _temperature_gradient(height)
+    # Variable
     Lprime_thin_grid = []
 
     # Particular case for N2
@@ -710,12 +708,17 @@ def _Lprime_thin_grid(
             # Variables
             g = _gravitational_acceleration(height)
             Rstar = env_const.gas_R
+            T = temperature_us76(height)
+            Tprime = _temperature_gradient(height)
             # L'
             Lprime_thin_grid.append(-((M * g / (Rstar * T)) + Tprime/T))
 
     # Default case, for O, O2, Ar, He
     else:
         for height in heights:
+            # Variables
+            T = temperature_us76(height)
+            Tprime = _temperature_gradient(height)
             # L'
             Lprime_thin_grid.append(-_inside_integral_eq35(height, specie)
                                     - Tprime/T)
@@ -822,18 +825,20 @@ def optimal_heights_number_density_N2(
     # Zones where the functions are continuous
     if specie == "O":
         zone_boundaries = [
+            env_const.table_5[0][0],
             env_const.discontinuity_point_1,
             env_const.discontinuity_point_2,
             env_const.table_5[5][0]
         ]
     else:
         zone_boundaries = [
-                    env_const.discontinuity_point_1,
-                    env_const.table_5[5][0]
-                ]
+            env_const.table_5[0][0],
+            env_const.discontinuity_point_1,
+            env_const.table_5[5][0]
+        ]
 
     # Operations on the zones
-    for prev_zone, zone in zip(zone_boundaries[:1], zone_boundaries[1:]):
+    for prev_zone, zone in zip(zone_boundaries[:-1], zone_boundaries[1:]):
         precision_per_zone.append(round(
             (zone - prev_zone) * precision \
             / (env_const.table_5[5][0] - env_const.table_5[0][0])
@@ -883,7 +888,7 @@ def optimal_heights_number_density_N2(
     
     # Number of interval
     I_sum = sum(phi[-1] for phi in phi_per_zone)
-    for phi in phi_per_zone[:1]:
+    for phi in phi_per_zone[:-1]:
         I_phi = phi[-1]
 
         # Saving data
@@ -892,8 +897,8 @@ def optimal_heights_number_density_N2(
         I_list.append(I_phi)
 
     # Adding the last element
-    nb_points_left = sum(nb_points for nb_points in intervals)
-    intervals.append(nb_points_left)
+    nb_points_left = sum(points for points in intervals)
+    intervals.append((nb_points - 1) - nb_points_left)
     I_list.append(phi_per_zone[-1][-1])
 
     # Inverting
