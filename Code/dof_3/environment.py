@@ -791,24 +791,25 @@ def optimal_heights_number_density_N2(
 
     return optimal_heights
   
-def interpolate_number_density_N2(
+def interpolate_number_density(
         height: int | float | np.number, 
         grid: np.ndarray
         ) -> np.number:
-    """Compute the number density N2 for the specified height.
+    """Compute the number density for the specified height.
     
-    It uses the pre computed grid for number density of N2 and interpolates 
+    It uses the pre computed grid for number density and interpolates 
     it to get the number density at the specified height. It assumes that 
-    the grid comes from the function grid_number_density_N2, which integrates 
-    checkings ensuring no errors is made. Another grid coming from elsewhere 
-    is not guaranteed to be correct and could lead to silent errors.
+    the grid comes from the function grid_number_density_N2 or the other 
+    one for the rest of the species, which integrates checkings ensuring 
+    no errors is made. Another grid coming from elsewhere is not guaranteed 
+    to be correct and could lead to silent errors.
     
     Args:
-        height: The height at which number density N2 is computed, in meter.
-        grid: The pre computed grid of number density N2.
+        height: The height at which number density is computed, in meter.
+        grid: The pre computed grid of number density.
         
     Returns:
-        Number density N2 at the specified height, in m^{-3}.
+        Number density at the specified height, in m^{-3}.
 
     Raises:
         TypeError: The height is not an int, a float or a np.number.
@@ -894,7 +895,7 @@ def _molecular_diff_coeff(
 
     # sigma_ni is species dependent
     if specie in env_const.diffusing_through_N2:
-        sigma_ni = interpolate_number_density_N2(
+        sigma_ni = interpolate_number_density(
             height, env_const.optimal_grid_N2
             )
    # elif specie in env_const.diffusing_through_N2_O_O2:
@@ -937,7 +938,7 @@ def _mean_molecular_weight(
     for specie in species:
         Mi = _Mi(specie)
         ni = _number_density(specie, height) if specie != "N2" \
-                                else interpolate_number_density_N2(
+                                else interpolate_number_density(
                                         height, 
                                         env_const.optimal_grid_N2
                                     )

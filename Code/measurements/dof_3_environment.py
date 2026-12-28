@@ -388,7 +388,7 @@ def TESTS_grid_number_density_N2_interpolation(
             chrono1 = end1 - start1
 
             start2 = time.perf_counter()
-            interpolation = env.interpolate_number_density_N2(height, grid)
+            interpolation = env.interpolate_number_density(height, grid)
             end2 = time.perf_counter()
             chrono2 = end2 - start2
 

@@ -1864,7 +1864,7 @@ def midpoint_errors(heights):
     grid = env.grid_number_density_N2(heights)
     middles = 0.5 * (heights[:-1] + heights[1:])
     return np.array([
-        abs(env.interpolate_number_density_N2(z, grid)
+        abs(env.interpolate_number_density(z, grid)
             / env.number_density_N2(z) - 1)
         for z in middles])
 
@@ -1996,7 +1996,7 @@ def test_stored_optimal_grid_is_a_usable_read_only_constant():
     assert 100000 in stored[:, 0]
 
 
-# interpolate_number_density_N2
+# interpolate_number_density
 
 INTERP_CACHE = {}
 
@@ -2018,7 +2018,7 @@ SMALL_GRID = np.array([[86000.0, 1.0e20], [90000.0, 1.0e18],
 def test_interpolate_is_exact_at_the_nodes(index):
     """At a node, the value of the grid is returned."""
     height, density = interp_grid()[index]
-    assert env.interpolate_number_density_N2(
+    assert env.interpolate_number_density(
         height, interp_grid()) == pytest.approx(density, rel=1e-12)
 
 
@@ -2029,7 +2029,7 @@ def test_interpolate_is_exact_at_the_nodes(index):
 ])
 def test_interpolate_is_linear_in_ln_n(height, expected):
     """Between two nodes, ln(n) is linear."""
-    assert env.interpolate_number_density_N2(
+    assert env.interpolate_number_density(
         height, SMALL_GRID) == pytest.approx(expected, rel=1e-12)
 
 
@@ -2037,7 +2037,7 @@ def test_interpolate_is_linear_in_ln_n(height, expected):
                                120500.0, 200123.0, 546253.15, 999999.0])
 def test_interpolate_against_the_reference_function(z):
     """Close to number_density_N2 away from the nodes."""
-    assert env.interpolate_number_density_N2(
+    assert env.interpolate_number_density(
         z, interp_grid()) == pytest.approx(
             env.number_density_N2(z), rel=2e-3)
 
@@ -2045,7 +2045,7 @@ def test_interpolate_against_the_reference_function(z):
 @pytest.mark.parametrize(("z", "expected"), TABLE_N2)
 def test_interpolate_against_us76_table(z, expected):
     """Close to the Table VIII of the US76."""
-    assert env.interpolate_number_density_N2(
+    assert env.interpolate_number_density(
         z, interp_grid()) == pytest.approx(expected, rel=2e-3)
 
 
@@ -2055,13 +2055,13 @@ def test_interpolate_ln_n_is_better_than_n():
     z = 0.5 * (grid[50, 0] + grid[51, 0])
     exact = env.number_density_N2(z)
     linear = np.interp(z, grid[:, 0], grid[:, 1])
-    assert (abs(env.interpolate_number_density_N2(z, grid) - exact)
+    assert (abs(env.interpolate_number_density(z, grid) - exact)
             < abs(linear - exact))
 
 
 def test_interpolate_is_positive_and_decreasing():
     """Decreasing with the altitude between and at the nodes."""
-    values = [env.interpolate_number_density_N2(z, interp_grid())
+    values = [env.interpolate_number_density(z, interp_grid())
               for z in np.linspace(86000, 1000000, 200)]
     assert min(values) > 0
     assert np.all(np.diff(values) < 0)
@@ -2071,20 +2071,20 @@ def test_interpolate_is_positive_and_decreasing():
                                     np.float32(88000), np.float64(88000)])
 def test_interpolate_accepted_height_types(height):
     """int, float and numpy numbers."""
-    assert env.interpolate_number_density_N2(
+    assert env.interpolate_number_density(
         height, SMALL_GRID) == pytest.approx(1.0e19, rel=1e-6)
 
 
 def test_interpolate_two_rows_are_enough():
     """The smallest usable grid."""
-    assert env.interpolate_number_density_N2(
+    assert env.interpolate_number_density(
         88000.0, SMALL_GRID[:2]) == pytest.approx(1.0e19, rel=1e-12)
 
 
 def test_interpolate_does_not_modify_the_grid():
     """The grid given by the user is left untouched."""
     grid = SMALL_GRID.copy()
-    env.interpolate_number_density_N2(88000.0, grid)
+    env.interpolate_number_density(88000.0, grid)
     assert np.array_equal(grid, SMALL_GRID)
 
 
@@ -2092,7 +2092,7 @@ def test_interpolate_does_not_modify_the_grid():
 def test_interpolate_wrong_height_type_raises(bad):
     """The height must be a single real number."""
     with pytest.raises(TypeError):
-        env.interpolate_number_density_N2(bad, SMALL_GRID)
+        env.interpolate_number_density(bad, SMALL_GRID)
 
 
 # The grid is not checked by the interpolation: it is supposed to come
@@ -2122,17 +2122,17 @@ def test_interpolate_with_the_optimal_grid():
     grid = env.grid_number_density_N2(optimal_heights(300))
     assert_usable_grid(grid)
     for z in (86000.0, 91022.0, 100000.0, 250000.0, 1000000.0):
-        assert env.interpolate_number_density_N2(
+        assert env.interpolate_number_density(
             z, grid) == pytest.approx(env.number_density_N2(z), rel=1e-4)
 
 
 def test_interpolate_one_row_grid_only_works_at_its_height():
     """grid_number_density_N2 accepts a single height."""
     grid = env.grid_number_density_N2(np.array([90000.0]))
-    assert env.interpolate_number_density_N2(
+    assert env.interpolate_number_density(
         90000.0, grid) == pytest.approx(grid[0, 1], rel=1e-12)
     with pytest.raises(ValueError, match="interval"):
-        env.interpolate_number_density_N2(90000.1, grid)
+        env.interpolate_number_density(90000.1, grid)
 
 
 @pytest.mark.parametrize("heights", [
@@ -2154,14 +2154,14 @@ def test_interpolate_wrong_heights_are_stopped_at_grid_creation(heights):
 def test_interpolate_height_outside_the_grid_raises(height):
     """No silent extrapolation outside the grid."""
     with pytest.raises(ValueError, match="interval"):
-        env.interpolate_number_density_N2(height, SMALL_GRID)
+        env.interpolate_number_density(height, SMALL_GRID)
 
 
 @pytest.mark.parametrize("nan", NAN_VALUES)
 def test_interpolate_nan_height_raises(nan):
     """A nan height is refused."""
     with pytest.raises(ValueError, match="nan"):
-        env.interpolate_number_density_N2(nan, SMALL_GRID)
+        env.interpolate_number_density(nan, SMALL_GRID)
 
 
 # nb_dens_profile_adj
