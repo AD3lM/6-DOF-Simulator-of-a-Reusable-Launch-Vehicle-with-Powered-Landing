@@ -42,7 +42,7 @@ def TIMER_grid_number_density(
         ) -> tuple[np.ndarray, float]:
     """Timing the function for a set of variables."""
     start = time.perf_counter()
-    grid = env.grid_number_density(heights)
+    grid = env.grid_number_density(heights, "N2")
     end = time.perf_counter()
     chrono = end - start
     return grid, chrono
@@ -172,7 +172,7 @@ def TESTVALUES2_optimized_grid(
         env_const.table_5[0][0], 
         env_const.table_5[5][0], 
         precision)
-    n_grid = env.grid_number_density(heights)
+    n_grid = env.grid_number_density(heights, "N2")
     L_grid = np.log(n_grid[:, 1])
 
     # creating evenly spaced ln(number density) from Z = 86km to Z = 1000km
@@ -333,7 +333,7 @@ def TESTVALUES1_naive_grid_interpolation(
         env_const.table_5[5][0], 
         nb_heights)
     
-    naive_grid_number_density = env.grid_number_density(naive_height_grid)
+    naive_grid_number_density = env.grid_number_density(naive_height_grid, "N2")
     
     return naive_grid_number_density
 
@@ -350,7 +350,7 @@ def TESTVALUES2_optimized_grid_interpolation(
         )
 
     optimal_grid_number_density = env.grid_number_density(
-        optimal_height_grid
+        optimal_height_grid, "N2"
         )
 
     return optimal_grid_number_density

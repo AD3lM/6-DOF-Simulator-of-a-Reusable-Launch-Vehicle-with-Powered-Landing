@@ -613,12 +613,13 @@ def number_density_N2(
 
 def grid_number_density(
         heights: np.ndarray,
+        specie: str
         ) -> np.ndarray:
-    """Create the number density grid for N2.
+    """Create the number density grid.
     
-    This will compute several number density of N2 for different altitude 
+    This will compute several number density for different altitude 
     and save it in a array of arrays. This is a one time function use to 
-    compute number density of N2 at any heights.
+    compute number density at any heights.
     This implementation is explicit but suboptimal because it computes 
     multiple times the same integrals. Since it is a one time function, 
     this is not important.
@@ -649,8 +650,12 @@ def grid_number_density(
                     [env_const.table_5[0][0], env_const.table_5[5][0]])
 
     grid = []
-    for height in heights:
-        grid.append([height, number_density_N2(height)])
+    if specie == "N2":
+        for height in heights:
+            grid.append([height, number_density_N2(height)])
+    else:
+        for height in heights:
+            grid.append([height, _number_density(specie, height)])
 
     return np.array(grid)
 
