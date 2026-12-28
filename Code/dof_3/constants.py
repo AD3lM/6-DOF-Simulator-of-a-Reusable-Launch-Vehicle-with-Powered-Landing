@@ -164,3 +164,4 @@ optimal_grid_N2 = np.load(
 optimal_grid_N2.flags.writeable = False
 diffusing_through_N2 = ["O", "O2"]
 diffusing_through_N2_O_O2 = ["Ar", "He"]
+T7 = 186.8673 # in Kelvin
