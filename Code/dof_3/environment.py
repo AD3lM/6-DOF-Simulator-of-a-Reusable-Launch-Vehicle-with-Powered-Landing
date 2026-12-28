@@ -745,7 +745,8 @@ def _operations_on_zone(
     
 def optimal_heights_number_density_N2(
         nb_points: int, 
-        precision: int
+        precision: int,
+        specie: str
         ) -> np.ndarray:
     """Compute the optimal height distribution to minimize the interpolation 
     error.
@@ -757,10 +758,11 @@ def optimal_heights_number_density_N2(
         nb_points: The number of point desired, composing the optimal 
         heights grid.
         precision: The number of point for the L' thin grid.
+        specie: The specie concerned by the computation.
 
     Returns:
         The optimal height grid to minimize the interpolation error over 
-        the number density N2 value.
+        the number density value.
 
     Raises:
         ValueError: If any of the following occur:
@@ -782,13 +784,15 @@ def optimal_heights_number_density_N2(
                         env_const.table_5[0][0], 
                         env_const.discontinuity_point_1, 
                         precision_below_disc,
-                        env_const.M_o
+                        env_const.M_o,
+                        specie
                     )
     phi_above100, heights_above100 = _operations_on_zone(
                             env_const.discontinuity_point_1, 
                             env_const.table_5[5][0], 
                             precision_above_disc,
-                            env_const.table_3["N2"][0]
+                            env_const.table_3["N2"][0],
+                            specie
                         )
     
     # Number of interval

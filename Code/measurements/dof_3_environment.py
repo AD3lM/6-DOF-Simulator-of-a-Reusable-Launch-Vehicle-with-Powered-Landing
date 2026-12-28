@@ -287,7 +287,7 @@ def FIGURES_grid_number_density_interpolation(
     # E_min = (integral of sqrt(|L''|))^2 / (8 * (N - 1)^2), the integral
     # being the last value of phi in each zone.
     integral = sum(
-        env._operations_on_zone(lower, upper, mesh, molar_mass)[0][-1]
+        env._operations_on_zone(lower, upper, mesh, molar_mass, "N2")[0][-1]
         for lower, upper, mesh, molar_mass in (
             (env_const.table_5[0][0], env_const.discontinuity_point_1,
              5000, env_const.M_o),
@@ -346,7 +346,8 @@ def TESTVALUES2_optimized_grid_interpolation(
     """
     optimal_height_grid = env.optimal_heights_number_density_N2(
         nb_heights, 
-        precision
+        precision,
+        "N2"
         )
 
     optimal_grid_number_density = env.grid_number_density(

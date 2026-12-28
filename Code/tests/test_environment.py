@@ -1716,9 +1716,10 @@ def test_n2_grid_nan_raises(nan):
 # It returns (phi, heights) on a fine mesh of one zone, where phi is the
 # cumulative integral of sqrt(|L''|) and L = ln(n(N2)).
 
-# (lower bound, upper bound, mesh points, molar mass) of the two zones.
-ZONE_BELOW = (86000, 100000, 20001, M_SEA_LEVEL)
-ZONE_ABOVE = (100000, 1000000, 20001, TABLE_3_AIR["N2"][0])
+# (lower bound, upper bound, mesh points, molar mass, specie) of the two
+# zones of N2.
+ZONE_BELOW = (86000, 100000, 20001, M_SEA_LEVEL, "N2")
+ZONE_ABOVE = (100000, 1000000, 20001, TABLE_3_AIR["N2"][0], "N2")
 
 ZONES = {}
 
@@ -1789,30 +1790,30 @@ def test_zone_integrals():
 
 def test_zone_integral_does_not_depend_on_the_mesh():
     """With enough points, the integral has converged."""
-    fine = zone((86000, 100000, 40001, 28.9644))[0][-1]
+    fine = zone((86000, 100000, 40001, 28.9644, "N2"))[0][-1]
     assert zone(ZONE_BELOW)[0][-1] == pytest.approx(fine, rel=1e-3)
 
 
 def test_zone_accepts_a_coarser_mesh():
     """The zone function itself has no minimum of 5000 points."""
-    assert zone((86000, 100000, 307, 28.9644))[0].shape == (307,)
+    assert zone((86000, 100000, 307, 28.9644, "N2"))[0].shape == (307,)
 
 
 @pytest.mark.parametrize("mesh_points", [1, 0, -20001])
 def test_zone_mesh_without_two_points_raises(mesh_points):
     """A derivative needs at least two points."""
     with pytest.raises((ValueError, IndexError), match=r".+"):
-        env._operations_on_zone(86000, 100000, mesh_points, 28.9644)
+        env._operations_on_zone(86000, 100000, mesh_points, 28.9644, "N2")
 
 
 @pytest.mark.parametrize("args", [
-    (86000.0, 100000, 20001, 28.9644),
-    (86000, "100000", 20001, 28.9644),
-    (86000, 100000, 20001.0, 28.9644),
-    (86000, 100000, None, 28.9644),
-    (86000, 100000, 20001, 28),
-    (86000, 100000, 20001, None),
-    (True, 100000, 20001, 28.9644),
+    (86000.0, 100000, 20001, 28.9644, "N2"),
+    (86000, "100000", 20001, 28.9644, "N2"),
+    (86000, 100000, 20001.0, 28.9644, "N2"),
+    (86000, 100000, None, 28.9644, "N2"),
+    (86000, 100000, 20001, 28, "N2"),
+    (86000, 100000, 20001, None, "N2"),
+    (True, 100000, 20001, 28.9644, "N2"),
 ])
 def test_zone_wrong_type_raises(args):
     """Bounds and mesh points are int, the molar mass is a float."""
@@ -1825,19 +1826,19 @@ def test_zone_wrong_type_raises(args):
 def test_zone_out_of_the_model_raises(lower, upper):
     """The zone must stay inside the model."""
     with pytest.raises(ValueError, match="interval"):
-        env._operations_on_zone(lower, upper, 20001, 28.9644)
+        env._operations_on_zone(lower, upper, 20001, 28.9644, "N2")
 
 
 def test_zone_swapped_bounds_raise():
     """The lower bound must be lower than the upper one."""
     with pytest.raises(ValueError, match="greater"):
-        env._operations_on_zone(100000, 86000, 20001, 28.9644)
+        env._operations_on_zone(100000, 86000, 20001, 28.9644, "N2")
 
 
 def test_zone_equal_bounds_raise():
     """A zone of zero length has no mesh."""
     with pytest.raises(ValueError, match=r".+"):
-        env._operations_on_zone(90000, 90000, 20001, 28.9644)
+        env._operations_on_zone(90000, 90000, 20001, 28.9644, "N2")
 
 
 # optimal_heights_number_density_N2
@@ -1855,7 +1856,7 @@ def optimal_heights(nb_points, precision=PRECISION):
     """Optimal heights computed once per set of arguments."""
     key = (nb_points, precision)
     if key not in OPTIMAL_GRIDS:
-        OPTIMAL_GRIDS[key] = env.optimal_heights_number_density_N2(*key)
+        OPTIMAL_GRIDS[key] = env.optimal_heights_number_density_N2(*key, "N2")
     return OPTIMAL_GRIDS[key]
 
 
@@ -1913,7 +1914,7 @@ def test_optimal_heights_converge_with_the_mesh():
 def test_optimal_heights_are_deterministic():
     """Two calls give the same heights."""
     assert np.array_equal(
-        env.optimal_heights_number_density_N2(300, PRECISION),
+        env.optimal_heights_number_density_N2(300, PRECISION, "N2"),
         optimal_heights(300))
 
 
@@ -1940,12 +1941,12 @@ def test_optimal_heights_are_better_than_simple_grids(name, heights):
 def test_optimal_heights_too_few_points_raise(nb_points):
     """At least 100 points: below about 18, 100 km would be lost."""
     with pytest.raises(ValueError, match="greater"):
-        env.optimal_heights_number_density_N2(nb_points, PRECISION)
+        env.optimal_heights_number_density_N2(nb_points, PRECISION, "N2")
 
 
 def test_optimal_heights_minimum_values_are_accepted():
     """100 points and a mesh of 5000 points are the lowest values."""
-    heights = env.optimal_heights_number_density_N2(100, 5000)
+    heights = env.optimal_heights_number_density_N2(100, 5000, "N2")
     assert heights.shape == (100,)
     assert 100000 in heights
 
@@ -1954,7 +1955,7 @@ def test_optimal_heights_minimum_values_are_accepted():
 def test_optimal_heights_coarse_mesh_raises(precision):
     """A mesh that is too coarse is refused."""
     with pytest.raises(ValueError, match=r".+"):
-        env.optimal_heights_number_density_N2(300, precision)
+        env.optimal_heights_number_density_N2(300, precision, "N2")
 
 
 @pytest.mark.parametrize(("nb_points", "precision"), [
@@ -1964,7 +1965,7 @@ def test_optimal_heights_coarse_mesh_raises(precision):
 def test_optimal_heights_wrong_type_raises(nb_points, precision):
     """Both arguments must be integers."""
     with pytest.raises(TypeError):
-        env.optimal_heights_number_density_N2(nb_points, precision)
+        env.optimal_heights_number_density_N2(nb_points, precision, "N2")
 
 
 # optimal_grid_N2 (stored in constants.py)
@@ -1975,7 +1976,7 @@ def test_stored_optimal_grid_is_up_to_date():
     If this fails, the table 5 or the grid functions changed: regenerate
     dof_3/data/optimal_grid_N2_901_20001.npy.
     """
-    heights = env.optimal_heights_number_density_N2(901, 20001)
+    heights = env.optimal_heights_number_density_N2(901, 20001, "N2")
     expected = env.grid_number_density(heights, "N2")
     stored = env_const.optimal_grid_N2
     assert stored.shape == expected.shape
