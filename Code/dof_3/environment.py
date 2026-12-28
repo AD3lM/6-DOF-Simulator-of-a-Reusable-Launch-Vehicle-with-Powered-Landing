@@ -659,6 +659,20 @@ def grid_number_density(
 
     return np.array(grid)
 
+def _inside_integral_eq35(
+        height: int | float | np.number,
+        specie: str
+    ) -> int | float | np.number | NoneType:
+    # Variable
+    specie_coeff = env_const.table_7[specie]
+
+    if specie != "N2":
+        part_1 = _f_eq36(height, specie)
+        part_2 = nb_dens_profile_adj(height, specie_coeff) 
+        return part_1 + part_2
+    else:
+        return None
+
 def _operations_on_zone(
         lower_bound: int, 
         upper_bound: int, 
