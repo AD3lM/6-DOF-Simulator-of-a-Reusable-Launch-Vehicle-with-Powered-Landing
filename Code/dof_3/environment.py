@@ -802,7 +802,8 @@ def optimal_heights_number_density_N2(
 
     # Operations on the zones
     precision_below_disc = round(
-            (env_const.discontinuity_point_1 - env_const.table_5[0][0]) * precision \
+            (env_const.discontinuity_point_1 - env_const.table_5[0][0]) 
+            * precision \
             / (env_const.table_5[5][0] - env_const.table_5[0][0])
         )
     precision_above_disc = precision - precision_below_disc
