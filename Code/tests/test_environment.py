@@ -256,8 +256,15 @@ GRID_CASES = [
     (86000, 86500, 1000),     # a step larger than the interval
 ]
 
-# n(N2) at 86 km, Table 9 (m^-3).
-N2_AT_86_KM = 1.129794e20
+# Number densities at 86 km, Table 9 of the US76 (m^-3).
+TABLE_9_AT_86_KM = {
+    "N2": 1.129794e20,
+    "O": 8.6e16,
+    "O2": 3.030898e19,
+    "Ar": 1.351400e18,
+    "He": 7.5817e10,
+}
+N2_AT_86_KM = TABLE_9_AT_86_KM["N2"]
 
 # Molecular weight (kg/kmol) and fractional volume of the dry air at sea
 # level, Table 3 of the US76: "specie": (M, F).
@@ -1404,9 +1411,20 @@ def test_n2_accepted_number_types(value):
         env.number_density_N2(90000.0), rel=1e-9)
 
 
+@pytest.mark.parametrize("specie", list(TABLE_9_AT_86_KM))
+def test_table_9_densities_at_86_km(specie):
+    """The project's table_9 is the table 9 of the standard."""
+    assert env.env_const.table_9[specie] == TABLE_9_AT_86_KM[specie]
+
+
+def test_table_9_has_no_other_species():
+    """Nothing is missing, nothing is added (H starts at 150 km)."""
+    assert set(env.env_const.table_9) == set(TABLE_9_AT_86_KM)
+
+
 def test_n2_constants_are_not_modified():
     """Calling the function does not alter the constant tables."""
-    table_9 = list(env.env_const.table_9)
+    table_9 = dict(env.env_const.table_9)
     table_5 = [list(row) for row in env.env_const.table_5]
     env.number_density_N2(150000.0)
     assert env.env_const.table_9 == table_9

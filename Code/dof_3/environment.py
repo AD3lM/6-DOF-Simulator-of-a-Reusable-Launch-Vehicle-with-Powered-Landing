@@ -600,7 +600,7 @@ def number_density_N2(
         return (M * g / (Rstar * T))
 
     # Variables
-    nb_dens_N2_7 = env_const.table_9[0]
+    nb_dens_N2_7 = env_const.table_9["N2"]
     Z7 = env_const.table_5[0][0]
     T7 = _isothermal_layer_temperature(Z7)
     Rstar = env_const.gas_R
@@ -966,7 +966,7 @@ def _f_eq36(
     return g / (Rstar * T) * (Di / (Di + K)) \
             * (Mi + M * K / Di + (alpha_i * Rstar / g) * dT_dZ)
 
-def _number_density():
+def _number_density(specie: str):
     """Implement the 35 equation
     
     we need:

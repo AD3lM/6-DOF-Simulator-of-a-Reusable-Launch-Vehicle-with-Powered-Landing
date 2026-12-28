@@ -147,13 +147,14 @@ table_7 = {
            None, 6.666667e-13, None]
 }
 # Number densities of various species at 86 km altitude
-table_9 = [
-    1.129794e20,
-    8.6e16,
-    3.030898e19,
-    1.351400e18,
-    7.5817e10
-]
+table_9 = {
+#   "specie": number density in m**{-3}
+    "N2": 1.129794e20,
+    "O": 8.6e16,
+    "O2": 3.030898e19,
+    "Ar": 1.351400e18,
+    "He": 7.5817e10
+}
 discontinuity_points = 100000
 # Optimal grid of the N2 number density: 901 heights, mesh of 20001 points.
 # Columns: height (m), number density (m^-3). Read only: it is a constant.
