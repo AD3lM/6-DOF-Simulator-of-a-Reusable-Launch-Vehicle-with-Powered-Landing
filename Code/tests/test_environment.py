@@ -12,6 +12,7 @@ import warnings
 
 import numpy as np
 import pytest
+from scipy import integrate
 
 import dof_3.constants as env_const
 import dof_3.environment as env
@@ -335,6 +336,14 @@ TABLE_VIII_O_O2 = [
     (900000.0, 3.989e10, 2.177e4),
     (1000000.0, 9.562e9, 1.251e3),
 ]
+
+# Heights where the function L = ln(n) of a specie is not smooth (the
+# nodes of an optimal grid must sit there): 100 km for M (all the species),
+# and 97 km where the second term of the equation 37 stops (O only).
+ZONE_LIMITS = {
+    "O": [86000, 97000, 100000, 1000000],
+    "O2": [86000, 100000, 1000000],
+}
 
 # (Z geometric in m, T in K, n(N2) in m^-3) at heights where both the
 # temperature (table 5 and Table VIII) and N2 (Table VIII) are tabulated.
@@ -2713,3 +2722,283 @@ def test_number_density_of_argon_and_helium_is_available(specie):
     value = env._number_density(specie, 150000.0)
     assert np.isfinite(value)
     assert value > 0
+
+# optimal_heights_number_density
+
+# optimal_heights_number_density for O and O2
+# Article (3DOF_GRILLE_OPTIMALE.md, sections 8 and 10): the error of a linear
+# interpolation of L = ln(n) on an interval of width h is h^2 |L''| / 8, so
+# the optimal nodes make the integral phi of sqrt(|L''|) grow by the same
+# amount on each interval. The error is then (I / (N - 1))^2 / 8 in every
+# interval, with I the integral of sqrt(|L''|), and the number of intervals
+# of a zone is proportional to its own integral.
+# The reference L is computed here on a fine grid (50 m), with the
+# integrand of the equation 35 and without any grid of the module.
+
+FINE_STEP = 50.0
+FINE_HEIGHTS = np.arange(86000.0, 1000000.0 + 1.0, FINE_STEP)
+FINE_L = {}
+
+
+def fine_l(specie):
+    """ln(n) of O or O2 on the fine grid, computed once (eq 35)."""
+    if specie not in FINE_L:
+        temperature = np.array([env.temperature_us76(z)
+                                for z in FINE_HEIGHTS])
+        inside = np.array([env._inside_integral_eq35(z, specie)
+                           for z in FINE_HEIGHTS])
+        integral = integrate.cumulative_trapezoid(
+            inside, FINE_HEIGHTS, initial=0.0)
+        FINE_L[specie] = np.log(
+            env_const.table_9[specie] * env_const.T7 / temperature) - integral
+    return FINE_L[specie]
+
+
+def zone_integral(specie, lower, upper):
+    """Integral of sqrt(|L''|) on one zone, from the second differences."""
+    start = round((lower - 86000.0) / FINE_STEP)
+    stop = round((upper - 86000.0) / FINE_STEP)
+    values = fine_l(specie)[start:stop + 1]
+    second = (values[2:] - 2 * values[1:-1] + values[:-2]) / FINE_STEP**2
+    weights = np.sqrt(np.abs(second))
+    return float(np.sum(0.5 * (weights[1:] + weights[:-1])) * FINE_STEP)
+
+
+def sqrt_curvature_integral(specie):
+    """Return the integrals I of the article, zone by zone."""
+    limits = ZONE_LIMITS[specie]
+    return [zone_integral(specie, a, b)
+            for a, b in zip(limits[:-1], limits[1:], strict=True)]
+
+
+OPTIMAL_HEIGHTS_OTHERS = {}
+
+
+def optimal_heights_of(specie, nb_points, precision=PRECISION):
+    """Optimal heights computed once per set of arguments."""
+    key = (specie, nb_points, precision)
+    if key not in OPTIMAL_HEIGHTS_OTHERS:
+        OPTIMAL_HEIGHTS_OTHERS[key] = env.optimal_heights_number_density(
+            nb_points, precision, specie)
+    return OPTIMAL_HEIGHTS_OTHERS[key]
+
+
+def interpolation_errors(specie, heights):
+    """Relative error of the linear interpolation of ln(n) at mid-intervals.
+
+    The grid values and the exact values come from the same fine
+    reference, so that only the interpolation error is measured.
+    """
+    values = np.interp(heights, FINE_HEIGHTS, fine_l(specie))
+    middles = 0.5 * (heights[:-1] + heights[1:])
+    exact = np.interp(middles, FINE_HEIGHTS, fine_l(specie))
+    chord = 0.5 * (values[:-1] + values[1:])
+    return np.abs(np.exp(chord - exact) - 1)
+
+
+@pytest.mark.parametrize("specie", ["O", "O2"])
+@pytest.mark.parametrize("nb_points", [100, 300, 914])
+def test_optimal_heights_species_size_bounds_and_order(specie, nb_points):
+    """N strictly increasing heights from 86 to 1000 km."""
+    heights = optimal_heights_of(specie, nb_points)
+    assert isinstance(heights, np.ndarray)
+    assert heights.shape == (nb_points,)
+    assert heights[0] == 86000
+    assert heights[-1] == 1000000
+    assert np.all(np.diff(heights) > 0)
+
+
+@pytest.mark.parametrize("specie", ["O", "O2"])
+@pytest.mark.parametrize("nb_points", [100, 300, 914])
+def test_optimal_heights_species_have_a_node_at_each_limit(specie, nb_points):
+    """97 km (O only) and 100 km (all): L'' is singular there."""
+    heights = optimal_heights_of(specie, nb_points)
+    for limit in ZONE_LIMITS[specie][1:-1]:
+        assert np.count_nonzero(heights == limit) == 1
+
+
+def test_optimal_heights_of_o2_have_no_node_forced_at_97_km():
+    """The 97 km limit belongs to O: O2 has no reason to keep a node there."""
+    assert 97000 not in optimal_heights_of("O2", 300)
+
+
+@pytest.mark.parametrize("specie", ["O", "O2"])
+@pytest.mark.parametrize("nb_points", [150, 300])
+def test_optimal_heights_species_intervals_follow_the_zone_integrals(
+        specie, nb_points):
+    """The intervals of a zone are proportional to its integral.
+
+    Article: the share of a zone is I_zone / sum of the I.
+    """
+    heights = optimal_heights_of(specie, nb_points)
+    integrals = sqrt_curvature_integral(specie)
+    limits = ZONE_LIMITS[specie]
+    for lower, upper, integral in zip(limits[:-1], limits[1:], integrals,
+                                      strict=True):
+        count = np.count_nonzero((heights > lower) & (heights <= upper))
+        expected = (nb_points - 1) * integral / sum(integrals)
+        assert count == pytest.approx(expected, abs=2)
+
+
+@pytest.mark.parametrize("specie", ["O", "O2"])
+@pytest.mark.parametrize("nb_points", [150, 300])
+def test_optimal_heights_species_error_is_the_theoretical_minimum(
+        specie, nb_points):
+    """The error is (I / (N - 1))^2 / 8 in every interval (article).
+
+    The mean is within 5 % of it and the largest is below 1.4 times it.
+    """
+    errors = interpolation_errors(specie, optimal_heights_of(
+        specie, nb_points))
+    theory = sum(sqrt_curvature_integral(specie))**2 / (8 * (nb_points - 1)**2)
+    assert errors.mean() == pytest.approx(theory, rel=0.05)
+    assert np.median(errors) == pytest.approx(theory, rel=0.15)
+    assert errors.max() < 1.4 * theory
+
+
+@pytest.mark.parametrize("specie", ["O", "O2"])
+def test_optimal_heights_species_error_decreases_as_one_over_n_squared(
+        specie):
+    """Doubling the points divides the error by four (article, section 8)."""
+    coarse = interpolation_errors(specie, optimal_heights_of(specie, 150))
+    fine = interpolation_errors(specie, optimal_heights_of(specie, 299))
+    assert coarse.mean() / fine.mean() == pytest.approx(4.0, rel=0.1)
+
+
+@pytest.mark.parametrize("specie", ["O", "O2"])
+@pytest.mark.parametrize(("name", "heights"), [
+    ("even", np.linspace(86000.0, 1000000.0, 300)),
+    ("geomspace", np.geomspace(86000.0, 1000000.0, 300)),
+])
+def test_optimal_heights_species_are_better_than_simple_grids(
+        specie, name, heights):
+    """The maximum error is far lower than with simple spacings."""
+    optimal = interpolation_errors(specie, optimal_heights_of(specie, 300))
+    other = interpolation_errors(specie, heights)
+    assert 5 * optimal.max() < other.max()
+
+
+@pytest.mark.parametrize("specie", ["O", "O2"])
+def test_optimal_heights_species_phi_grows_evenly_in_each_zone(specie):
+    """The nodes sit at evenly spaced values of phi (article).
+
+    phi is the integral of sqrt(|L''|).
+    """
+    nb_points = 300
+    heights = optimal_heights_of(specie, nb_points)
+    limits = ZONE_LIMITS[specie]
+    for lower, upper in zip(limits[:-1], limits[1:], strict=True):
+        mesh = round((upper - lower) * PRECISION / 914000)
+        phi, mesh_heights = env._operations_on_zone(
+            lower, upper, mesh, None, specie)
+        nodes = heights[(heights >= lower) & (heights <= upper)]
+        steps = np.diff(np.interp(nodes, mesh_heights, phi))
+        assert steps.std() / steps.mean() < 0.02
+
+
+@pytest.mark.parametrize("specie", ["O", "O2"])
+def test_zone_integral_of_species_matches_the_second_differences(specie):
+    """Phi at the end of a zone is the integral I of sqrt(|L''|).
+
+    The tolerance of 5 % comes from the floor of 1e-12 put on |L''| and from
+    the one sided differences at the ends of the zone.
+    """
+    limits = ZONE_LIMITS[specie]
+    for lower, upper in zip(limits[:-1], limits[1:], strict=True):
+        mesh = round((upper - lower) * PRECISION / 914000)
+        phi, heights = env._operations_on_zone(
+            lower, upper, mesh, None, specie)
+        assert phi[0] == 0
+        assert np.all(np.diff(phi) >= 0)
+        assert heights[0] == lower
+        assert heights[-1] == upper
+        assert phi[-1] == pytest.approx(
+            zone_integral(specie, lower, upper), rel=0.05)
+
+
+@pytest.mark.parametrize("specie", ["O", "O2"])
+@pytest.mark.parametrize("height", [90000.0, 93000.0, 105000.0, 112000.0,
+                                    200000.0, 500000.0])
+def test_lprime_of_species_is_the_derivative_of_ln_n(specie, height):
+    """L' = -(f + v / (D + K)) - T'/T is the slope of ln(n) of the eq 35.
+
+    Compared with a centered difference of ln(n) (500 m). The heights avoid
+    the layer limits of the temperature (91, 110, 120 km...), where T' jumps,
+    and the start of the eddy coefficient decrease (95 km).
+    """
+    delta = 500.0
+    slope = (np.log(env._number_density(specie, height + delta))
+             - np.log(env._number_density(specie, height - delta))) \
+        / (2 * delta)
+    assert env._Lprime_thin_grid(specie, [height], None)[0] == pytest.approx(
+        slope, rel=5e-3)
+
+
+def test_lprime_of_n2_is_the_derivative_of_ln_n():
+    """For N2, L' = -(M g / (R* T) + T'/T), with M of the zone."""
+    delta = 500.0
+    for height, molar_mass in [(90000.0, env_const.M_o),
+                               (95000.0, env_const.M_o),
+                               (105000.0, env_const.table_3["N2"][0]),
+                               (300000.0, env_const.table_3["N2"][0])]:
+        slope = (np.log(env.number_density_N2(height + delta))
+                 - np.log(env.number_density_N2(height - delta))) \
+            / (2 * delta)
+        assert env._Lprime_thin_grid("N2", [height], molar_mass)[0] \
+            == pytest.approx(slope, rel=5e-3)
+
+
+@pytest.mark.parametrize("specie", ["O", "O2"])
+def test_optimal_heights_species_converge_with_the_mesh(specie):
+    """A finer mesh for L'' does not move the nodes much."""
+    assert optimal_heights_of(specie, 300) == pytest.approx(
+        optimal_heights_of(specie, 300, 40001), abs=150.0)
+
+
+@pytest.mark.parametrize("specie", ["O", "O2"])
+def test_optimal_heights_species_are_deterministic(specie):
+    """Two calls give the same heights."""
+    assert np.array_equal(
+        env.optimal_heights_number_density(300, PRECISION, specie),
+        optimal_heights_of(specie, 300))
+
+
+@pytest.mark.parametrize("specie", ["O", "O2"])
+@pytest.mark.parametrize("nb_points", [99, 10, 1, 0, -300])
+def test_optimal_heights_species_too_few_points_raise(specie, nb_points):
+    """At least 100 points."""
+    with pytest.raises(ValueError, match="greater"):
+        env.optimal_heights_number_density(nb_points, PRECISION, specie)
+
+
+@pytest.mark.parametrize("specie", ["O", "O2"])
+def test_optimal_heights_species_coarse_mesh_raises(specie):
+    """A mesh below 5000 points is refused."""
+    with pytest.raises(ValueError, match="greater"):
+        env.optimal_heights_number_density(300, 4999, specie)
+
+
+@pytest.mark.parametrize(("nb_points", "precision"), [
+    (300.5, PRECISION), ("300", PRECISION), (None, PRECISION),
+    (300, 20001.0), (300, None),
+])
+def test_optimal_heights_species_wrong_type_raises(nb_points, precision):
+    """Both arguments must be integers, whatever the specie."""
+    with pytest.raises(TypeError):
+        env.optimal_heights_number_density(nb_points, precision, "O")
+
+
+@pytest.mark.parametrize("specie", ["H", "CO2", "", None])
+def test_optimal_heights_unknown_specie_raises(specie):
+    """H has its own equations (39 and 40): it is not handled here."""
+    with pytest.raises((ValueError, KeyError, TypeError)):
+        env.optimal_heights_number_density(300, PRECISION, specie)
+
+
+@pytest.mark.xfail(strict=True, reason="Ar and He are not implemented yet")
+@pytest.mark.parametrize("specie", ["Ar", "He"])
+def test_optimal_heights_of_argon_and_helium_are_available(specie):
+    """Ar and He follow eq 35: 100 km is their only limit."""
+    heights = env.optimal_heights_number_density(300, PRECISION, specie)
+    assert heights.shape == (300,)
+    assert np.count_nonzero(heights == 100000) == 1
