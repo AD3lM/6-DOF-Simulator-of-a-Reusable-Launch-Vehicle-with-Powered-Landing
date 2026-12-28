@@ -1487,7 +1487,7 @@ def test_n2_nan_raises(nan):
     with pytest.raises(ValueError, match="nan"):
         env.number_density_N2(nan)
 
-# grid_number_density_N2
+# grid_number_density
 # The function receives the heights of the grid in an array, which can
 # have steps of different lengths.
 
@@ -1499,7 +1499,7 @@ def n2_grid_from(heights):
     """Grid computed once per array of heights, as it is slow."""
     key = tuple(heights)
     if key not in N2_GRIDS:
-        N2_GRIDS[key] = env.grid_number_density_N2(np.array(heights))
+        N2_GRIDS[key] = env.grid_number_density(np.array(heights))
     return N2_GRIDS[key]
 
 
@@ -1623,7 +1623,7 @@ def test_n2_grid_across_100_km_has_the_two_molecular_weights():
 def test_n2_grid_accepted_array_dtypes(dtype):
     """The heights can be stored in any numeric array."""
     heights = np.array([86000, 86500], dtype=dtype)
-    grid = env.grid_number_density_N2(heights)
+    grid = env.grid_number_density(heights)
     assert grid == pytest.approx(n2_grid_from([86000.0, 86500.0]))
 
 
@@ -1631,19 +1631,19 @@ def test_n2_grid_does_not_modify_the_given_heights():
     """The array given by the user is left untouched."""
     heights = np.array([86000.0, 86500.0, 87000.0])
     copy = heights.copy()
-    env.grid_number_density_N2(heights)
+    env.grid_number_density(heights)
     assert np.array_equal(heights, copy)
 
 
 def test_n2_grid_single_height_is_accepted():
     """One height gives a grid of one row."""
-    grid = env.grid_number_density_N2(np.array([86000.0]))
+    grid = env.grid_number_density(np.array([86000.0]))
     assert grid.shape == (1, 2)
 
 
 def test_n2_grid_the_whole_model_range_is_accepted():
     """The first and last heights of the model are valid."""
-    grid = env.grid_number_density_N2(np.array([86000.0, 1000000.0]))
+    grid = env.grid_number_density(np.array([86000.0, 1000000.0]))
     assert grid[:, 0] == pytest.approx([86000.0, 1000000.0])
     assert grid[0, 1] == pytest.approx(N2_AT_86_KM, rel=1e-12)
     assert grid[1, 1] == pytest.approx(4.626e5, rel=1e-3)
@@ -1654,7 +1654,7 @@ def test_n2_grid_the_whole_model_range_is_accepted():
 def test_n2_grid_heights_must_be_a_numpy_array(bad):
     """A list, a tuple or a single number is not accepted as the heights."""
     with pytest.raises(TypeError):
-        env.grid_number_density_N2(bad)
+        env.grid_number_density(bad)
 
 
 @pytest.mark.parametrize("bad", [np.array(["a", "b"]),
@@ -1664,7 +1664,7 @@ def test_n2_grid_heights_must_be_a_numpy_array(bad):
 def test_n2_grid_heights_must_be_numbers_in_a_one_dimensional_array(bad):
     """Strings, booleans, objects and 2D arrays are refused."""
     with pytest.raises(TypeError):
-        env.grid_number_density_N2(bad)
+        env.grid_number_density(bad)
 
 
 @pytest.mark.parametrize("height", [85999.0, 0.0, -1.0, 1000000.1, 1e9,
@@ -1672,10 +1672,10 @@ def test_n2_grid_heights_must_be_numbers_in_a_one_dimensional_array(bad):
 def test_n2_grid_height_out_of_the_model_raises(height):
     """Each height must lie between 86 and 1000 km."""
     with pytest.raises(ValueError, match="out of bound"):
-        env.grid_number_density_N2(np.array([height]))
+        env.grid_number_density(np.array([height]))
     if height > 86500.0:
         with pytest.raises(ValueError, match="out of bound"):
-            env.grid_number_density_N2(np.array([86500.0, height]))
+            env.grid_number_density(np.array([86500.0, height]))
 
 
 def test_n2_grid_height_out_of_the_model_is_found_at_any_position():
@@ -1684,7 +1684,7 @@ def test_n2_grid_height_out_of_the_model_is_found_at_any_position():
                     [86000.0, 1000001.0, 1000002.0],
                     [86000.0, 86500.0, 1000001.0]):
         with pytest.raises(ValueError, match="out of bound"):
-            env.grid_number_density_N2(np.array(heights))
+            env.grid_number_density(np.array(heights))
 
 
 @pytest.mark.parametrize("heights", [[87000.0, 86500.0],
@@ -1695,13 +1695,13 @@ def test_n2_grid_height_out_of_the_model_is_found_at_any_position():
 def test_n2_grid_decreasing_or_repeated_heights_raise(heights):
     """The heights must strictly increase."""
     with pytest.raises(ValueError, match="previous"):
-        env.grid_number_density_N2(np.array(heights))
+        env.grid_number_density(np.array(heights))
 
 
 def test_n2_grid_empty_heights_raise():
     """A grid without any height is refused."""
     with pytest.raises(ValueError, match="empty"):
-        env.grid_number_density_N2(np.array([]))
+        env.grid_number_density(np.array([]))
 
 
 @pytest.mark.parametrize("nan", NAN_VALUES)
@@ -1710,7 +1710,7 @@ def test_n2_grid_nan_raises(nan):
     for heights in ([nan, 87000.0], [86000.0, nan, 87000.0],
                     [86000.0, nan]):
         with pytest.raises(ValueError, match="nan"):
-            env.grid_number_density_N2(np.array(heights))
+            env.grid_number_density(np.array(heights))
 
 # _operations_on_zone
 # It returns (phi, heights) on a fine mesh of one zone, where phi is the
@@ -1861,7 +1861,7 @@ def optimal_heights(nb_points, precision=PRECISION):
 
 def midpoint_errors(heights):
     """Relative error of the interpolation at the middle of each interval."""
-    grid = env.grid_number_density_N2(heights)
+    grid = env.grid_number_density(heights)
     middles = 0.5 * (heights[:-1] + heights[1:])
     return np.array([
         abs(env.interpolate_number_density(z, grid)
@@ -1976,7 +1976,7 @@ def test_stored_optimal_grid_is_up_to_date():
     dof_3/data/optimal_grid_N2_901_20001.npy.
     """
     heights = env.optimal_heights_number_density_N2(901, 20001)
-    expected = env.grid_number_density_N2(heights)
+    expected = env.grid_number_density(heights)
     stored = env_const.optimal_grid_N2
     assert stored.shape == expected.shape
     assert stored[:, 0] == pytest.approx(expected[:, 0], rel=1e-12)
@@ -2004,7 +2004,7 @@ INTERP_CACHE = {}
 def interp_grid():
     """Build once a reference grid of 400 geometric heights."""
     if "grid" not in INTERP_CACHE:
-        INTERP_CACHE["grid"] = env.grid_number_density_N2(
+        INTERP_CACHE["grid"] = env.grid_number_density(
             np.geomspace(86000, 1000000, 400))
     return INTERP_CACHE["grid"]
 
@@ -2096,7 +2096,7 @@ def test_interpolate_wrong_height_type_raises(bad):
 
 
 # The grid is not checked by the interpolation: it is supposed to come
-# from grid_number_density_N2, which validates the heights. The tests below
+# from grid_number_density, which validates the heights. The tests below
 # check that such a grid has every property that the interpolation needs.
 
 
@@ -2119,7 +2119,7 @@ def test_interpolate_grid_from_grid_function_is_usable():
 
 def test_interpolate_with_the_optimal_grid():
     """The whole chain: optimal heights, grid, interpolation."""
-    grid = env.grid_number_density_N2(optimal_heights(300))
+    grid = env.grid_number_density(optimal_heights(300))
     assert_usable_grid(grid)
     for z in (86000.0, 91022.0, 100000.0, 250000.0, 1000000.0):
         assert env.interpolate_number_density(
@@ -2127,8 +2127,8 @@ def test_interpolate_with_the_optimal_grid():
 
 
 def test_interpolate_one_row_grid_only_works_at_its_height():
-    """grid_number_density_N2 accepts a single height."""
-    grid = env.grid_number_density_N2(np.array([90000.0]))
+    """grid_number_density accepts a single height."""
+    grid = env.grid_number_density(np.array([90000.0]))
     assert env.interpolate_number_density(
         90000.0, grid) == pytest.approx(grid[0, 1], rel=1e-12)
     with pytest.raises(ValueError, match="interval"):
@@ -2146,7 +2146,7 @@ def test_interpolate_one_row_grid_only_works_at_its_height():
 def test_interpolate_wrong_heights_are_stopped_at_grid_creation(heights):
     """A grid that would give wrong values cannot be built."""
     with pytest.raises(ValueError, match=r".+"):
-        env.grid_number_density_N2(np.array(heights))
+        env.grid_number_density(np.array(heights))
 
 
 @pytest.mark.parametrize("height", [85999.0, 100000.1, 500000.0, -1.0,

@@ -21,7 +21,7 @@ import dof_3.constants as env_const
 # ----------------------------------------------------------------------
 #             GRID N2 NUMBER DENSITY MEASUREMENTS - VARIATIONS
 # ----------------------------------------------------------------------
-# The measurements below is made for the grid_number_density_N2 
+# The measurements below is made for the grid_number_density 
 # function, and is optimized for the variations.
 # 
 # See below the measurements descriptions :
@@ -37,17 +37,17 @@ import dof_3.constants as env_const
 
 # --- Measuring Functions ---
 
-def TIMER_grid_number_density_N2(
+def TIMER_grid_number_density(
         heights: np.ndarray
         ) -> tuple[np.ndarray, float]:
     """Timing the function for a set of variables."""
     start = time.perf_counter()
-    grid = env.grid_number_density_N2(heights)
+    grid = env.grid_number_density(heights)
     end = time.perf_counter()
     chrono = end - start
     return grid, chrono
 
-def VARIATION_grid_number_density_N2(grid: np.ndarray) -> list:
+def VARIATION_grid_number_density(grid: np.ndarray) -> list:
     """Computes the variation from one number density to the previous one, 
     relatively to the current one."""
     previous_number_density = grid[0][1]
@@ -65,7 +65,7 @@ def VARIATION_grid_number_density_N2(grid: np.ndarray) -> list:
         previous_number_density = number_density
     return variations
 
-def FIGURES_grid_number_density_N2(
+def FIGURES_grid_number_density(
         name: str,
         grid: np.ndarray,
         variations: list,
@@ -106,7 +106,7 @@ def FIGURES_grid_number_density_N2(
     plt.title(f"N2 number density variation versus altitude | {info}\n")
     plt.grid(True)
 
-def FIGURES_comparison_grid_number_density_N2(
+def FIGURES_comparison_grid_number_density(
         names: list,
         variations: list,
         chronos: list) -> None:
@@ -172,7 +172,7 @@ def TESTVALUES2_optimized_grid(
         env_const.table_5[0][0], 
         env_const.table_5[5][0], 
         precision)
-    n_grid = env.grid_number_density_N2(heights)
+    n_grid = env.grid_number_density(heights)
     L_grid = np.log(n_grid[:, 1])
 
     # creating evenly spaced ln(number density) from Z = 86km to Z = 1000km
@@ -191,7 +191,7 @@ TESTING_VALUES = {
 
 # --- Tests ---
 
-def TESTS_grid_number_density_N2(
+def TESTS_grid_number_density(
         nb_heights: int, 
         precision: int
         ):
@@ -201,17 +201,17 @@ def TESTS_grid_number_density_N2(
     variations = []
     for name, test in TESTING_VALUES.items():
         # Timing
-        grid, chrono = TIMER_grid_number_density_N2(
+        grid, chrono = TIMER_grid_number_density(
             test(nb_heights, precision)
             )
         chronos.append(chrono)
 
         # Variations
-        variation = VARIATION_grid_number_density_N2(grid)
+        variation = VARIATION_grid_number_density(grid)
         variations.append(variation)
 
         # Figures
-        FIGURES_grid_number_density_N2(name, grid, variation, chrono)
+        FIGURES_grid_number_density(name, grid, variation, chrono)
 
     # Results
     names = list(TESTING_VALUES)
@@ -244,16 +244,16 @@ def TESTS_grid_number_density_N2(
               f"({results[criterion][best]:.4g})")
 
     # Comparative figures
-    FIGURES_comparison_grid_number_density_N2(names, variations, chronos)
+    FIGURES_comparison_grid_number_density(names, variations, chronos)
 
 # --- Execution ---
 
-# TESTS_grid_number_density_N2(1000, 10000)
+# TESTS_grid_number_density(1000, 10000)
 
 # ----------------------------------------------------------------------
 #            GRID N2 NUMBER DENSITY MEASUREMENTS - INTERPOLATION
 # ----------------------------------------------------------------------
-# The measurements below is made for the grid_number_density_N2 
+# The measurements below is made for the grid_number_density 
 # function, and is optimized to minimize the error on the interpolation.
 # 
 # See below the measurements descriptions :
@@ -265,7 +265,7 @@ def TESTS_grid_number_density_N2(
 
 # --- Measuring Functions ---
 
-def FIGURES_grid_number_density_N2_interpolation(
+def FIGURES_grid_number_density_interpolation(
         nb_heights: int,
         error_points_measurements: list,
         errors: list) -> None:
@@ -333,7 +333,7 @@ def TESTVALUES1_naive_grid_interpolation(
         env_const.table_5[5][0], 
         nb_heights)
     
-    naive_grid_number_density = env.grid_number_density_N2(naive_height_grid)
+    naive_grid_number_density = env.grid_number_density(naive_height_grid)
     
     return naive_grid_number_density
 
@@ -349,7 +349,7 @@ def TESTVALUES2_optimized_grid_interpolation(
         precision
         )
 
-    optimal_grid_number_density = env.grid_number_density_N2(
+    optimal_grid_number_density = env.grid_number_density(
         optimal_height_grid
         )
 
@@ -362,7 +362,7 @@ TESTING_VALUES_INTERPOLATION = {
 
 # --- Tests ---
 
-def TESTS_grid_number_density_N2_interpolation(
+def TESTS_grid_number_density_interpolation(
         nb_heights: int, 
         precision: int,
         error_points_measurements: list):
@@ -396,7 +396,7 @@ def TESTS_grid_number_density_N2_interpolation(
             errors.append([name, abs(interpolation - reference) / reference])
 
     # Figures
-    FIGURES_grid_number_density_N2_interpolation(
+    FIGURES_grid_number_density_interpolation(
         nb_heights, error_points_measurements, errors)
 
     # Results
@@ -462,4 +462,4 @@ errors_points_measurements = np.linspace(
     env_const.table_5[0][0], 
     env_const.table_5[5][0], 
     500)
-TESTS_grid_number_density_N2_interpolation(901, 20001, errors_points_measurements)
+TESTS_grid_number_density_interpolation(901, 20001, errors_points_measurements)

@@ -611,7 +611,7 @@ def number_density_N2(
 
     return nb_dens_N2_7 * (T7 / T) * np.exp(-integral_z[0])
 
-def grid_number_density_N2(
+def grid_number_density(
         heights: np.ndarray,
         ) -> np.ndarray:
     """Create the number density grid for N2.
@@ -799,7 +799,7 @@ def interpolate_number_density(
     
     It uses the pre computed grid for number density and interpolates 
     it to get the number density at the specified height. It assumes that 
-    the grid comes from the function grid_number_density_N2 or the other 
+    the grid comes from the function grid_number_density or the other 
     one for the rest of the species, which integrates checkings ensuring 
     no errors is made. Another grid coming from elsewhere is not guaranteed 
     to be correct and could lead to silent errors.
