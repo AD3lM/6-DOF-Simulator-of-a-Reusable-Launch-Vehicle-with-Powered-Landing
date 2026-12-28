@@ -685,7 +685,7 @@ def _inside_integral_eq35(
 def _Lprime_thin_grid(
         specie: str, 
         heights: int | float | np.number,
-        M: float
+        M: float | NoneType
         ) -> list:
     """Compute the Lprime grid for a thin mesh.
     
@@ -726,7 +726,7 @@ def _operations_on_zone(
         lower_bound: int, 
         upper_bound: int, 
         mesh_points: int,
-        M: float,
+        M: float | NoneType,
         specie: str
         ) -> tuple[np.ndarray, np.ndarray]:
     """Makes operations on the two continuous zone for the density number 
@@ -754,13 +754,13 @@ def _operations_on_zone(
     """
     # Checkings
     check.check_type([lower_bound, upper_bound, mesh_points], (int, ))
-    check.check_type([M], (float, ))
+    check.check_type([M], (float, NoneType))
     check.check_greaterthan(upper_bound, lower_bound)
     check.check_notequalto(lower_bound, upper_bound)
 
     # Computing the thin L' grid
     height_thinLprimegrid = np.linspace(lower_bound, upper_bound, mesh_points)
-    Lprime_thin_grid = _Lprime_thin_grid(specie, height_thinLprimegrid)
+    Lprime_thin_grid = _Lprime_thin_grid(specie, height_thinLprimegrid, M)
 
     # Computing L"
     Lsecond_thing_grid = np.gradient(
@@ -809,51 +809,107 @@ def optimal_heights_number_density_N2(
     check.check_greaterthan(precision, 5000)
     check.check_greaterthan(nb_points, 100)
 
+    # Variables
+    precision_per_zone = []
+    phi_per_zone = []
+    heights_per_zone = []
+    prev_boundary = env_const.table_5[0][0]
+    intervals = []
+    I_list = []
+    inverted = []
+
+    # Zones where the functions are continuous
+    if specie == "O":
+        discontinuity_points = [
+            env_const.discontinuity_point_1,
+            env_const.discontinuity_point_2
+        ]
+        zone_boundaries = [
+            env_const.discontinuity_point_1,
+            env_const.discontinuity_point_2,
+            env_const.table_5[5][0]
+        ]
+    else:
+        discontinuity_points = [env_const.discontinuity_point_1]
+        zone_boundaries = [
+                    env_const.discontinuity_point_1,
+                    env_const.table_5[5][0]
+                ]
+
     # Operations on the zones
-    precision_below_disc = round(
-            (env_const.discontinuity_point_1 - env_const.table_5[0][0]) 
-            * precision \
+    for discontinuity_point in discontinuity_points:
+        precision_per_zone.append(round(
+            (discontinuity_point - env_const.table_5[0][0]) * precision \
             / (env_const.table_5[5][0] - env_const.table_5[0][0])
+            )
         )
-    precision_above_disc = precision - precision_below_disc
-    phi_below100, heights_below100 = _operations_on_zone(
-                        env_const.table_5[0][0], 
-                        env_const.discontinuity_point_1, 
-                        precision_below_disc,
-                        env_const.M_o,
-                        specie
-                    )
-    phi_above100, heights_above100 = _operations_on_zone(
-                            env_const.discontinuity_point_1, 
-                            env_const.table_5[5][0], 
-                            precision_above_disc,
-                            env_const.table_3["N2"][0],
-                            specie
-                        )
+
+    # For N2 only the formula is different and M is used
+    if specie == "N2":
+        for boundary, precision in zip(zone_boundaries, precision_per_zone):
+            M = env_const.M_o if boundary == discontinuity_points[0]\
+                              else env_const.table_3["N2"][0]
+            phi, heights = _operations_on_zone(
+                                prev_boundary, 
+                                boundary, 
+                                precision,
+                                M,
+                                specie
+                            )
+
+            # For the current zone
+            phi_per_zone.append(phi)
+            heights_per_zone.append(heights)
+
+            # To prepare next zone
+            prev_boundary = boundary
+
+    # Same formula for the rest of the species
+    else:
+        for boundary, precision in zip(zone_boundaries, precision_per_zone):
+            phi, heights = _operations_on_zone(
+                                prev_boundary, 
+                                boundary, 
+                                precision,
+                                None,
+                                specie
+                            )
+
+            # For the current zone
+            phi_per_zone.append(phi)
+            heights_per_zone.append(heights)
+
+            # To prepare the next zone
+            prev_boundary = boundary
+
     
     # Number of interval
-    I_below100 = phi_below100[-1]
-    I_above100 = phi_above100[-1]
-    nb_interval_below100 = round((nb_points - 1) \
-                            * I_below100 / (I_below100 + I_above100))
-    nb_interval_above100 = (nb_points - 1) - nb_interval_below100
+    I_first = phi_per_zone[0][-1]
+    I_last = phi_per_zone[-1][-1]
+    I_phi_prev = phi_per_zone[0][0]
+    I_list.append(I_first)
+    for phi in phi_per_zone[1:]:
+        I_phi = phi[-1]
+
+        # Saving data
+        intervals.append(round(
+                    (nb_points - 1) * (I_phi - I_phi_prev) \
+                    / (I_first + I_last)
+                )
+            )
+        I_list.append(I_phi)
+
+        # To prepare the next interval
+        I_phi_prev = I_phi
 
     # Inverting
-    evenly_spaced_below100 = np.linspace(0, I_below100, 
-                                         nb_interval_below100 + 1)
-    evenly_spaced_above100 = np.linspace(0, I_above100, 
-                                         nb_interval_above100 + 1)
-    inverted_below100 = np.interp(evenly_spaced_below100,
-                                  phi_below100,
-                                  heights_below100)
-    inverted_above100 = np.interp(evenly_spaced_above100,
-                                  phi_above100,
-                                  heights_above100)
+    for interval, I, phi, heights in \
+    zip(intervals, I_list, phi_per_zone, heights_per_zone):
+        evenly_spaced = np.linspace(0, I, interval + 1)
+        inverted.append(np.interp(evenly_spaced, phi, heights))
 
-    # Concatenating the two zones
-    optimal_heights = np.concatenate(
-        (inverted_below100, inverted_above100[1:])
-        )
+    # Concatenating the zones
+    optimal_heights = np.concatenate((inverted))
 
     return optimal_heights
   
