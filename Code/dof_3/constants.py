@@ -153,9 +153,10 @@ table_9 = {
     "O": 8.6e16,
     "O2": 3.030898e19,
     "Ar": 1.351400e18,
-    "He": 7.5817e10
+    "He": 7.5817e14
 }
-discontinuity_points = 100000
+discontinuity_point_1 = 100000
+discontinuity_point_2 = 97000
 # Optimal grid of the N2 number density: 901 heights, mesh of 20001 points.
 # Columns: height (m), number density (m^-3). Read only: it is a constant.
 optimal_grid_N2 = np.load(
