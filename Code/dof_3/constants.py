@@ -162,7 +162,15 @@ discontinuity_point_2 = 97000
 optimal_grid_N2 = np.load(
     Path(__file__).parent / "data" / "optimal_grid_N2_901_20001.npy"
 )
+optimal_grid_O2 = np.load(
+    Path(__file__).parent / "data" / "optimal_grid_O2_901_20001.npy"
+)
+optimal_grid_O = np.load(
+    Path(__file__).parent / "data" / "optimal_grid_O_901_20001.npy"
+)
 optimal_grid_N2.flags.writeable = False
+optimal_grid_O2.flags.writeable = False
+optimal_grid_O.flags.writeable = False
 diffusing_through_N2 = ["O", "O2"]
 diffusing_through_N2_O_O2 = ["Ar", "He"]
 T7 = 186.8673 # in Kelvin
