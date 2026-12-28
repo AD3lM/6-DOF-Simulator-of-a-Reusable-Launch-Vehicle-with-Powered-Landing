@@ -664,6 +664,15 @@ def _inside_integral_eq35(
         height: int | float | np.number,
         specie: str
     ) -> int | float | np.number | NoneType:
+    """The function inside the integral of equation 35.
+    
+    Args:
+        height: Height at which the function is evaluated.
+        specie: Specie for which the function is evaluated.
+    
+    Returns:
+        The function value.
+    """
     # Variable
     specie_coeff = env_const.table_7[specie]
 
