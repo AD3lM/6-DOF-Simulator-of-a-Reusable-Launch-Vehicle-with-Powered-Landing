@@ -168,14 +168,24 @@ optimal_grid_O2 = np.load(
 optimal_grid_O = np.load(
     Path(__file__).parent / "data" / "optimal_grid_O_901_20001.npy"
 )
+optimal_grid_Ar = np.load(
+    Path(__file__).parent / "data" / "optimal_grid_Ar_901_20001.npy"
+)
+optimal_grid_He = np.load(
+    Path(__file__).parent / "data" / "optimal_grid_He_901_20001.npy"
+)
 optimal_grid_N2.flags.writeable = False
 optimal_grid_O2.flags.writeable = False
 optimal_grid_O.flags.writeable = False
+optimal_grid_Ar.flags.writeable = False
+optimal_grid_He.flags.writeable = False
 
 grid_species = {
     "N2": optimal_grid_N2,
     "O2": optimal_grid_O2,
-    "O" : optimal_grid_O
+    "O" : optimal_grid_O,
+    "Ar": optimal_grid_Ar,
+    "He": optimal_grid_He
 }
 
 diffusing_through_N2 = ["O", "O2"]
