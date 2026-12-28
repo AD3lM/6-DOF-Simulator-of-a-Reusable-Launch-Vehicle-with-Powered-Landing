@@ -1016,16 +1016,19 @@ def _molecular_diff_coeff(
     a_i = species_dep_const[1]
     b_i = species_dep_const[2]
     T = temperature_us76(height)
+    sigma_ni = 0
 
     # sigma_ni is species dependent
     if specie in env_const.diffusing_through_N2:
         sigma_ni = interpolate_number_density(
             height, env_const.optimal_grid_N2
             )
-   # elif specie in env_const.diffusing_through_N2_O_O2:
-   #     # TODO : for He and Ar, and check what to do for H by comparing the 
-   # gap
-   #     pass
+    elif specie in env_const.diffusing_through_N2_O_O2:
+        for element in ["N2", "O2", "O"]:
+            sigman_ni += interpolate_number_density(
+                            height, env_const.grid_species[element]
+                        )
+   #     # TODO :check what to do for H by comparing the gap
     else:
         raise ValueError(f"The specie {specie} is not accepted for this" 
                          "function. Only O, O2, Ar and He are.")
