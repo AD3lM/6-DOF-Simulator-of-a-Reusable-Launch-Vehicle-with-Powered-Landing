@@ -503,9 +503,13 @@ def save_grid(grid: np.ndarray, directory: str, file_name: str) -> Path:
 grid_N2 = grid_number_density_constructor(901, 20001, "N2")
 grid_O2 = grid_number_density_constructor(901, 20001, "O2")
 grid_O  = grid_number_density_constructor(901, 20001, "O")
+grid_Ar = grid_number_density_constructor(901, 20001, "Ar")
+grid_He = grid_number_density_constructor(901, 20001, "He")
 
 directory = None # Put your own directory here
 
 save_grid(grid_N2, directory, "optimal_grid_N2_901_20001")
 save_grid(grid_O2, directory, "optimal_grid_O2_901_20001")
 save_grid(grid_O, directory, "optimal_grid_O_901_20001")
+save_grid(grid_Ar, directory, "optimal_grid_Ar_901_20001")
+save_grid(grid_He, directory, "optimal_grid_He_901_20001")

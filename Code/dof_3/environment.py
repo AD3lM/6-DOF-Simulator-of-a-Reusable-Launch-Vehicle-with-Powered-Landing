@@ -1025,7 +1025,7 @@ def _molecular_diff_coeff(
             )
     elif specie in env_const.diffusing_through_N2_O_O2:
         for element in ["N2", "O2", "O"]:
-            sigman_ni += interpolate_number_density(
+            sigma_ni += interpolate_number_density(
                             height, env_const.grid_species[element]
                         )
    #     # TODO :check what to do for H by comparing the gap
