@@ -625,7 +625,8 @@ def grid_number_density(
     this is not important.
 
     Args:
-        heights: the height at which we compute, in meters.
+        heights: The height at which we compute, in meters.
+        specie: The specie concerned.
 
     Returns:
         The grid of number of density in m^-3, for different heights.
