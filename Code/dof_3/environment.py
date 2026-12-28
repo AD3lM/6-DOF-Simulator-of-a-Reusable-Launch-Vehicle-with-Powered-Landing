@@ -1061,11 +1061,8 @@ def _mean_molecular_weight(
     sum_ni = 0.0
     for specie in species:
         Mi = _Mi(specie)
-        ni = _number_density(specie, height) if specie != "N2" \
-                                else interpolate_number_density(
-                                        height, 
-                                        env_const.optimal_grid_N2
-                                    )
+        optimal_grid = env_const.grid_species[specie]
+        ni = interpolate_number_density(height, optimal_grid)
         sum_niMi += ni * Mi
         sum_ni += ni
 
