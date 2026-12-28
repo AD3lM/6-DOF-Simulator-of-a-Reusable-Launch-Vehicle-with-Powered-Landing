@@ -344,7 +344,7 @@ def TESTVALUES2_optimized_grid_interpolation(
     """Creates the optimal grid to minimize error on the interpolation.
     
     """
-    optimal_height_grid = env.optimal_heights_number_density_N2(
+    optimal_height_grid = env.optimal_heights_number_density(
         nb_heights, 
         precision,
         "N2"

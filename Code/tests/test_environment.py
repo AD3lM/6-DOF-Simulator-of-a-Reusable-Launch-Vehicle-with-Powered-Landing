@@ -1841,7 +1841,7 @@ def test_zone_equal_bounds_raise():
         env._operations_on_zone(90000, 90000, 20001, 28.9644, "N2")
 
 
-# optimal_heights_number_density_N2
+# optimal_heights_number_density
 
 # Mesh used for the tests (the value documented as optimal).
 PRECISION = 20001
@@ -1856,7 +1856,7 @@ def optimal_heights(nb_points, precision=PRECISION):
     """Optimal heights computed once per set of arguments."""
     key = (nb_points, precision)
     if key not in OPTIMAL_GRIDS:
-        OPTIMAL_GRIDS[key] = env.optimal_heights_number_density_N2(*key, "N2")
+        OPTIMAL_GRIDS[key] = env.optimal_heights_number_density(*key, "N2")
     return OPTIMAL_GRIDS[key]
 
 
@@ -1914,7 +1914,7 @@ def test_optimal_heights_converge_with_the_mesh():
 def test_optimal_heights_are_deterministic():
     """Two calls give the same heights."""
     assert np.array_equal(
-        env.optimal_heights_number_density_N2(300, PRECISION, "N2"),
+        env.optimal_heights_number_density(300, PRECISION, "N2"),
         optimal_heights(300))
 
 
@@ -1941,12 +1941,12 @@ def test_optimal_heights_are_better_than_simple_grids(name, heights):
 def test_optimal_heights_too_few_points_raise(nb_points):
     """At least 100 points: below about 18, 100 km would be lost."""
     with pytest.raises(ValueError, match="greater"):
-        env.optimal_heights_number_density_N2(nb_points, PRECISION, "N2")
+        env.optimal_heights_number_density(nb_points, PRECISION, "N2")
 
 
 def test_optimal_heights_minimum_values_are_accepted():
     """100 points and a mesh of 5000 points are the lowest values."""
-    heights = env.optimal_heights_number_density_N2(100, 5000, "N2")
+    heights = env.optimal_heights_number_density(100, 5000, "N2")
     assert heights.shape == (100,)
     assert 100000 in heights
 
@@ -1955,7 +1955,7 @@ def test_optimal_heights_minimum_values_are_accepted():
 def test_optimal_heights_coarse_mesh_raises(precision):
     """A mesh that is too coarse is refused."""
     with pytest.raises(ValueError, match=r".+"):
-        env.optimal_heights_number_density_N2(300, precision, "N2")
+        env.optimal_heights_number_density(300, precision, "N2")
 
 
 @pytest.mark.parametrize(("nb_points", "precision"), [
@@ -1965,7 +1965,7 @@ def test_optimal_heights_coarse_mesh_raises(precision):
 def test_optimal_heights_wrong_type_raises(nb_points, precision):
     """Both arguments must be integers."""
     with pytest.raises(TypeError):
-        env.optimal_heights_number_density_N2(nb_points, precision, "N2")
+        env.optimal_heights_number_density(nb_points, precision, "N2")
 
 
 # optimal_grid_N2 (stored in constants.py)
@@ -1976,7 +1976,7 @@ def test_stored_optimal_grid_is_up_to_date():
     If this fails, the table 5 or the grid functions changed: regenerate
     dof_3/data/optimal_grid_N2_901_20001.npy.
     """
-    heights = env.optimal_heights_number_density_N2(901, 20001, "N2")
+    heights = env.optimal_heights_number_density(901, 20001, "N2")
     expected = env.grid_number_density(heights, "N2")
     stored = env_const.optimal_grid_N2
     assert stored.shape == expected.shape

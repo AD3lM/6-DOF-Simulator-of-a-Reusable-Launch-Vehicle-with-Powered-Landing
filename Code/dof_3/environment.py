@@ -781,7 +781,7 @@ def _operations_on_zone(
 
     return phi, height_thinLprimegrid
     
-def optimal_heights_number_density_N2(
+def optimal_heights_number_density(
         nb_points: int, 
         precision: int,
         specie: str
