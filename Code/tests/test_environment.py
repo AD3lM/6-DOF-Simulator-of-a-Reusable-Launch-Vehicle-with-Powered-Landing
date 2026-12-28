@@ -2138,20 +2138,20 @@ def test_interpolate_nan_height_raises(nan):
 def test_flux_term_atomic_oxygen_between_86_and_97_km(height, expected):
     """Both terms of eq (37) are active for 86 <= Z <= 97 km (US76, p. 5)."""
     assert env.nb_dens_profile_adj(
-        TABLE_7_O, height) == pytest.approx(expected, rel=1e-9)
+        height, TABLE_7_O) == pytest.approx(expected, rel=1e-9)
 
 
 @pytest.mark.parametrize(("height", "expected"), TABLE_7_O_ABOVE_CUTOFF_VALUES)
 def test_flux_term_atomic_oxygen_above_97_km(height, expected):
     """Above 97 km, qi is zero: only the first term of eq (37) remains."""
     assert env.nb_dens_profile_adj(
-        TABLE_7_O, height) == pytest.approx(expected, rel=1e-9)
+        height, TABLE_7_O) == pytest.approx(expected, rel=1e-9)
 
 
 def test_flux_term_qi_cutoff_is_inclusive_and_abrupt():
     """97 km itself still uses the second term; just above, it drops it."""
-    at_boundary = env.nb_dens_profile_adj(TABLE_7_O, O_QI_CUTOFF)
-    just_above = env.nb_dens_profile_adj(TABLE_7_O, 97000.0001)
+    at_boundary = env.nb_dens_profile_adj(O_QI_CUTOFF, TABLE_7_O)
+    just_above = env.nb_dens_profile_adj(97000.0001, TABLE_7_O)
     assert at_boundary == pytest.approx(-1.6319106255205214e-4, rel=1e-9)
     assert just_above == pytest.approx(-1.631910612359096e-4, rel=1e-9)
     assert at_boundary != pytest.approx(just_above, rel=1e-9)
@@ -2164,7 +2164,7 @@ def test_flux_term_is_zero_at_86_km_for_species_without_second_term(coeff):
     US76, p. 13: the quantity vi/(Di+K) "becomes zero at exactly 86
     km" for O2, Ar, and He.
     """
-    assert env.nb_dens_profile_adj(coeff, 86000.0) == 0.0
+    assert env.nb_dens_profile_adj(86000.0, coeff) == 0.0
 
 
 @pytest.mark.parametrize(("coeff", "height", "expected"),
@@ -2173,7 +2173,7 @@ def test_flux_term_matches_us76_for_species_without_second_term(
         coeff, height, expected):
     """Only the first term of eq (37) applies when qi = 0."""
     assert env.nb_dens_profile_adj(
-        coeff, height) == pytest.approx(expected, rel=1e-9)
+        height, coeff) == pytest.approx(expected, rel=1e-9)
 
 
 @pytest.mark.parametrize("coeff", [TABLE_7_O2, TABLE_7_AR, TABLE_7_HE])
@@ -2181,7 +2181,7 @@ def test_flux_term_matches_us76_for_species_without_second_term(
     "height", [86000.0, 90000.0, 150000.0, 500000.0, 1000000.0])
 def test_flux_term_never_evaluates_the_unused_ui_and_wi(coeff, height):
     """The values ui and wi are None when qi = 0: must not be touched."""
-    env.nb_dens_profile_adj(coeff, height)  # must not raise TypeError
+    env.nb_dens_profile_adj(height, coeff)  # must not raise TypeError
 
 
 def test_flux_term_atomic_oxygen_peaks_in_magnitude_at_86_km():
@@ -2190,9 +2190,9 @@ def test_flux_term_atomic_oxygen_peaks_in_magnitude_at_86_km():
     US76, p. 13: "For atomic oxygen, however, all six of these
     coefficients contribute to maximizing this quantity for Z = 86 km."
     """
-    below = abs(env.nb_dens_profile_adj(TABLE_7_O, 85500.0))
-    at_86_km = abs(env.nb_dens_profile_adj(TABLE_7_O, 86000.0))
-    above = abs(env.nb_dens_profile_adj(TABLE_7_O, 86500.0))
+    below = abs(env.nb_dens_profile_adj(85500.0, TABLE_7_O))
+    at_86_km = abs(env.nb_dens_profile_adj(86000.0, TABLE_7_O))
+    above = abs(env.nb_dens_profile_adj(86500.0, TABLE_7_O))
     assert at_86_km > below
     assert at_86_km > above
 
@@ -2201,7 +2201,7 @@ def test_flux_term_atomic_oxygen_peaks_in_magnitude_at_86_km():
     "coeff", [TABLE_7_O, TABLE_7_O2, TABLE_7_AR, TABLE_7_HE])
 def test_flux_term_vanishes_far_from_the_turbopause(coeff):
     """The flux-correction term is negligible at the top of the model."""
-    assert abs(env.nb_dens_profile_adj(coeff, 1000000.0)) < 1e-10
+    assert abs(env.nb_dens_profile_adj(1000000.0, coeff)) < 1e-10
 
 
 @pytest.mark.parametrize("coeff", list(env.env_const.table_7.values()))
@@ -2213,7 +2213,7 @@ def test_flux_term_runs_for_every_species_of_the_project(coeff, height):
     Regression check for the None values of ui/wi (O2, Ar, He) and for
     the qi cutoff of O, at any height covered by the model.
     """
-    assert np.isfinite(env.nb_dens_profile_adj(coeff, height))
+    assert np.isfinite(env.nb_dens_profile_adj(height, coeff))
 
 # _molecular_diff_coeff
 
@@ -2416,7 +2416,7 @@ def test_f_matches_eq_36_with_the_standard_tables(
         specie, height, temperature, density):
     """The function equals eq 36 fed with the US76 tables (rel 2e-3)."""
     expected = f_from_the_standard(specie, height, temperature, density)
-    assert env._f_eq36(specie, height) == pytest.approx(expected, rel=2e-3)
+    assert env._f_eq36(height, specie) == pytest.approx(expected, rel=2e-3)
 
 
 @pytest.mark.parametrize("specie", F_SPECIES)
@@ -2426,7 +2426,7 @@ def test_f_is_the_barometric_term_above_120_km(specie, height):
     g = G_ZERO * (R0 / (R0 + height)) ** 2
     expected = (g * F_SPECIES_MASSES[specie]
                 / (R_STAR * env.temperature_us76(height)))
-    assert env._f_eq36(specie, height) == pytest.approx(expected, rel=1e-3)
+    assert env._f_eq36(height, specie) == pytest.approx(expected, rel=1e-3)
 
 
 @pytest.mark.parametrize("specie", F_SPECIES)
@@ -2435,21 +2435,21 @@ def test_f_is_the_mixed_atmosphere_term_below_95_km(specie, height):
     """K >> D: f is close to g * M0 / (R* T), the hydrostatic term."""
     g = G_ZERO * (R0 / (R0 + height)) ** 2
     expected = g * M_SEA_LEVEL / (R_STAR * env.temperature_us76(height))
-    assert env._f_eq36(specie, height) == pytest.approx(expected, rel=2e-2)
+    assert env._f_eq36(height, specie) == pytest.approx(expected, rel=2e-2)
 
 
 def test_f_ratio_of_o_to_o2_above_120_km_is_the_ratio_of_masses():
     """The only difference is Mi."""
     for height in (120000.0, 400000.0, 900000.0):
-        ratio = env._f_eq36("O", height) / env._f_eq36("O2", height)
+        ratio = env._f_eq36(height, "O") / env._f_eq36(height, "O2")
         assert ratio == pytest.approx(15.999 / 31.9988, rel=1e-9)
 
 
 @pytest.mark.parametrize("specie", F_SPECIES)
 def test_f_jumps_at_100_km_because_m_changes(specie):
     """M goes from M0 to M(N2) at 100 km: f is smaller right above."""
-    below = env._f_eq36(specie, 100000.0)
-    above = env._f_eq36(specie, np.nextafter(100000.0, np.inf))
+    below = env._f_eq36(100000.0, specie)
+    above = env._f_eq36(np.nextafter(100000.0, np.inf), specie)
     assert above < below
     assert above / below == pytest.approx(0.97, abs=0.02)
 
@@ -2458,7 +2458,7 @@ def test_f_jumps_at_100_km_because_m_changes(specie):
 def test_f_decreases_with_height(specie):
     """The inverse of the scale height decreases from 86 to 1000 km."""
     heights = np.linspace(86000.0, 1000000.0, 600)
-    values = np.array([env._f_eq36(specie, z) for z in heights])
+    values = np.array([env._f_eq36(z, specie) for z in heights])
     assert np.all(values > 0)
     assert np.all(np.diff(values) < 0)
 
@@ -2466,7 +2466,7 @@ def test_f_decreases_with_height(specie):
 @pytest.mark.parametrize("specie", F_SPECIES)
 def test_f_scale_height_at_86_km_is_about_5_6_km(specie):
     """1 / f is R* T / (g M): about 5.6 km at 86 km (T = 186.87 K)."""
-    assert 1.0 / env._f_eq36(specie, 86000.0) == pytest.approx(
+    assert 1.0 / env._f_eq36(86000.0, specie) == pytest.approx(
         5600.0, rel=3e-2)
 
 
@@ -2476,7 +2476,7 @@ def test_f_scale_height_at_86_km_is_about_5_6_km(specie):
     np.int64(500000), 1000000])
 def test_f_accepts_numeric_heights(specie, height):
     """The height may be an int, a float or a numpy number."""
-    value = env._f_eq36(specie, height)
+    value = env._f_eq36(height, specie)
     assert np.isfinite(value)
     assert value > 0
 
@@ -2484,29 +2484,29 @@ def test_f_accepts_numeric_heights(specie, height):
 @pytest.mark.parametrize("specie", F_SPECIES)
 def test_f_does_not_depend_on_the_type_of_the_height(specie):
     """The same height as an int or as a float gives the same value."""
-    assert env._f_eq36(specie, 120000) == pytest.approx(
-        env._f_eq36(specie, 120000.0), rel=1e-12)
+    assert env._f_eq36(120000, specie) == pytest.approx(
+        env._f_eq36(120000.0, specie), rel=1e-12)
 
 
 @pytest.mark.parametrize("specie", ["H", "N2"])
 def test_f_rejects_species_not_handled(specie):
     """H and N2 do not follow eq 36 with eq 8 here."""
     with pytest.raises(ValueError, match="not accepted"):
-        env._f_eq36(specie, 100000.0)
+        env._f_eq36(100000.0, specie)
 
 
 @pytest.mark.parametrize("height", [85999.0, 0.0, -1.0, 1000001.0, 2.0e6])
 def test_f_outside_the_model_raises(height):
     """Below 86 km or above 1000 km, the height is refused."""
     with pytest.raises(ValueError, match="interval"):
-        env._f_eq36("O2", height)
+        env._f_eq36(height, "O2")
 
 
 @pytest.mark.parametrize("height", NAN_VALUES)
 def test_f_nan_height_raises(height):
     """A nan height is refused."""
     with pytest.raises(ValueError, match=r".+"):
-        env._f_eq36("O2", height)
+        env._f_eq36(height, "O2")
 
 
 @pytest.mark.xfail(strict=True, reason="Ar and He are not implemented yet "
@@ -2514,7 +2514,7 @@ def test_f_nan_height_raises(height):
 @pytest.mark.parametrize("specie", ["Ar", "He"])
 def test_f_of_argon_and_helium_is_available(specie):
     """Ar and He follow eq 36 too: a positive finite value."""
-    value = env._f_eq36(specie, 150000.0)
+    value = env._f_eq36(150000.0, specie)
     assert np.isfinite(value)
     assert value > 0
 
