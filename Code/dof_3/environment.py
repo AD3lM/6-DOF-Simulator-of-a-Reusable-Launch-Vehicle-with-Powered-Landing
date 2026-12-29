@@ -1537,3 +1537,45 @@ def interpolate_pressure_1000km(
     pressure_grid = np.log(grid[:, 1])
 
     return np.exp(np.interp(height, heights_grid, pressure_grid))
+
+def pressure_us76(
+        height: int | float | np.number
+        ) -> int | float | np.number:
+    """Compute the pressure for the US76 model.
+    
+    The US76 atmosphere is divided in two main parts for pressure,
+    the first one goes from the surface to 86km of geometric height.
+    The second part goes frome 86km to 1000km. It is sliced into 
+    several layers with different formulas.
+    This function is the result of a numerous ammount of functions working 
+    together to computes pressure. All of them are to be assumed private. 
+    For execution time reasons, checkings are only done in this function, 
+    if the private functions are used individualy, their might be errors 
+    because they doesn't check the validity of the arguments they received.
+
+    Args:
+        height: The height at which to compute the pressure.
+
+    Returns:
+        The pressure in Pa.
+
+    Raises:
+        TypeError: If height is of wrong type.
+        ValueError: If height is not between 0 and 1000km included.
+    """
+    # Checkings
+    check.check_type([height], (int, float, np.number))
+    check.check_interval([height], [[0, 1000000]])
+
+    # Pressure below 86km included
+    if height <= 86000:
+        pressure = pressure_86km(height)
+
+    # Pressure above 86km excluded
+    else:
+        pressure = interpolate_pressure_1000km(
+                            height, 
+                            env_const.optimal_pressure_grid
+                        )
+
+    return pressure
