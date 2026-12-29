@@ -654,6 +654,9 @@ def grid_number_density(
     if specie == "N2":
         for height in heights:
             grid.append([height, number_density_N2(height)])
+    elif specie == "H":
+        for height in heights:
+            grid.append([height, _number_density_H(height)])
     else:
         for height in heights:
             grid.append([height, _number_density(specie, height)])
@@ -792,7 +795,7 @@ def _operations_on_zone(
         )
 
     # Computing the weights
-    weights = np.sqrt(np.maximum(np.abs(Lsecond_thing_grid), 1e-12))
+    weights = np.sqrt(np.maximum(np.abs(Lsecond_thing_grid), 1e-20))
 
     # Computing phi
     phi = integrate.cumulative_trapezoid(weights, 
