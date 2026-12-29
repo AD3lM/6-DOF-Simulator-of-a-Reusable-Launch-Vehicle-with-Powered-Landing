@@ -58,7 +58,8 @@ gamma = 1.400 # dimensionless, ratio of specific heat of air
 sigma = 3.65E-10 # m, mean effective collision diameter of molecules
 
 # Category III
-n_H_11 = 8.0e10 # in m**{-3}
+n_H_11 = 8.0e10 # Number density of H at 500km, in m**{-3}
+phi = 7.2e11 # Vertical flux of H, in m**{-2}.s**{-1}
 
 # Reference levels of the four segments of the temperature-height profile
 # between 86 and 1000km (Table 5)
