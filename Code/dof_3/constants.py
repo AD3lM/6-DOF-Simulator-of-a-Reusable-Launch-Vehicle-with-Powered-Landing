@@ -57,6 +57,9 @@ beta = 1.458E-6 # kg/(s*m*K^0.5), dynamic viscosity constant
 gamma = 1.400 # dimensionless, ratio of specific heat of air
 sigma = 3.65E-10 # m, mean effective collision diameter of molecules
 
+# Category III
+n_H_11 = 8.0e10 # in m**{-3}
+
 # Reference levels of the four segments of the temperature-height profile
 # between 86 and 1000km (Table 5)
 table_5 = [
