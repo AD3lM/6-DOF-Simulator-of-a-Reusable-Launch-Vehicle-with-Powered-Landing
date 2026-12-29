@@ -1469,7 +1469,7 @@ def optimal_heights_pressure(
     return optimal_heights
 
 def _pressure_grid(heights: np.ndarray) -> np.ndarray:
-    """Compute exact pressure for a grid of heights, corresponding to eq33c.
+    """Compute exact pressure for grid of heights, corresponding to eq. 33c.
     
     It computes the pressure with the equation 33c of the US76 standard for
     the grid of heights passed as argument. 
@@ -1488,7 +1488,7 @@ def _pressure_grid(heights: np.ndarray) -> np.ndarray:
     """
     # Variables
     grid = []
-    species = {"N2", "O2", "O", "He", "Ar", "H"}
+    species = ["N2", "O2", "O", "He", "Ar", "H"]
     k = env_const.boltzman_k
     
     for height in heights:
@@ -1501,7 +1501,8 @@ def _pressure_grid(heights: np.ndarray) -> np.ndarray:
             if specie == "N2":
                 sum_number_densities += number_density_N2(height)
             elif specie == "H":
-                sum_number_densities += _number_density_H(height)
+                if height >= env_const.lower_bound_H:
+                    sum_number_densities += _number_density_H(height)
             else:
                 sum_number_densities += _number_density(specie, height)
         pressure = sum_number_densities * k * T
@@ -1510,5 +1511,29 @@ def _pressure_grid(heights: np.ndarray) -> np.ndarray:
 
     return np.array(grid)
 
-def pressure_1000km():
-    """Interpolate the pressure by using the pressure grid computed once."""
+def interpolate_pressure_1000km(
+        height: int | float | np.number,
+        grid: np.ndarray
+        ) -> np.number:
+    """Interpolate the pressure by using the pressure grid computed once.
+    
+    It uses the pre computed grid for pressure and interpolates
+    it to get the pressure at the specified height. It assumes that
+    the grid comes from the function _pressure_grid, which integrates 
+    checkings ensuring no errors is made. Another grid coming from 
+    elsewhere is not guaranteed to be correct and could lead to silent 
+    errors.
+
+    Args:
+        height: The height at which the pressure is computed, in meter.
+        grid: The pre computed grid of pressure in Pa.
+
+    Returns:
+        Pressure at the specified height, in Pa.
+
+    """
+    # Axes
+    heights_grid = grid[:, 0]
+    pressure_grid = np.log(grid[:, 1])
+
+    return np.exp(np.interp(height, heights_grid, pressure_grid))
