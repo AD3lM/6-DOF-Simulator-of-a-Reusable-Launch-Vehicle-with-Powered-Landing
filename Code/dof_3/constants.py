@@ -205,3 +205,8 @@ diffusing_through_N2_O_O2_Ar_He = ["H"]
 
 M_H = 1.00794 # Molar mass of atomic hydrogen, source from Wikipedia
 lower_bound_H = 150000 # meters, where number density of H begin computation
+
+optimal_pressure_grid = np.load(
+    Path(__file__).parent / "data" / "optimal_pressure_grid_901_20001.npy"
+)
+optimal_pressure_grid.flags.writeable = False
