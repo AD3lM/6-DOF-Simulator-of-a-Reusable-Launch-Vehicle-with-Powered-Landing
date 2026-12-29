@@ -190,4 +190,5 @@ grid_species = {
 
 diffusing_through_N2 = ["O", "O2"]
 diffusing_through_N2_O_O2 = ["Ar", "He"]
+diffusing_through_N2_O_O2_Ar_He = ["H"]
 T7 = 186.8673 # in Kelvin
