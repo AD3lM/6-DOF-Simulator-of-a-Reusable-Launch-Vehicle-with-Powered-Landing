@@ -19,6 +19,29 @@ import dof_3.environment as env
 
 # --- Set of examples for testing ---
 
+# (Z geometric in m, P in Pa) read in the Table I of the US76 (pages 68 to
+# 73), given in mb with five significant digits (1 mb = 100 Pa).
+TABLE_I_PRESSURES_ABOVE_86_KM = [
+    (86000.0, 0.37338),
+    (90000.0, 0.18359),
+    (95000.0, 0.075966),
+    (100000.0, 0.032011),
+    (105000.0, 0.014477),
+    (150000.0, 4.5422e-4),
+    (160000.0, 3.0395e-4),
+    (170000.0, 2.1210e-4),
+    (180000.0, 1.5271e-4),
+    (230000.0, 3.9276e-5),
+    (250000.0, 2.4767e-5),
+    (350000.0, 3.4498e-6),
+    (380000.0, 2.0384e-6),
+    (500000.0, 3.0236e-7),
+    (600000.0, 8.2130e-8),
+    (900000.0, 1.0873e-8),
+    (950000.0, 8.9816e-9),
+    (1000000.0, 7.5138e-9),
+]
+
 P_LIMITS = [86000.0, 100000.0, 150000.0, 1000000.0]
 P_NB_POINTS = 300
 P_PRECISION = 5000
@@ -4054,3 +4077,145 @@ def test_algorithm_spreads_the_mesh_in_proportion_to_the_zone_widths(
     monkeypatch.setattr(env, "_Lprime_thin_grid_pressure", fake)
     env.optimal_heights_pressure(300, 5000)
     assert sizes == pytest.approx([77, 274, 4649], abs=1)
+
+
+# ---------------------------------------------------------------------------
+# _pressure_grid
+# Equation 33c of the US76: P = k T sum(n_i) for Z = 86 to 1000 km, with the
+# number densities of N2, O, O2, Ar, He computed without any grid and H from
+# 150 km only (page 14). The values are compared with the Table I of the
+# standard (geometric altitude, metric units, pages 68 to 73).
+# ---------------------------------------------------------------------------
+
+def _pressure(height):
+    """Pressure at one height, from _pressure_grid (Pa)."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return float(env._pressure_grid(np.array([height]))[0, 1])
+
+
+@pytest.mark.parametrize(("height", "expected"),
+                         TABLE_I_PRESSURES_ABOVE_86_KM)
+def test_pressure_grid_matches_table_i(height, expected):
+    """P of the eq 33c agrees with the Table I (five digits, 1e-3 margin)."""
+    assert _pressure(height) == pytest.approx(expected, rel=1e-3)
+
+
+def test_pressure_grid_has_one_row_per_height_with_heights_and_pressures():
+    """Columns: the heights given (same order), then the pressures (Pa)."""
+    heights = np.array([200000.0, 90000.0, 500000.0, 120000.0, 150000.0])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        grid = env._pressure_grid(heights)
+    assert isinstance(grid, np.ndarray)
+    assert grid.shape == (len(heights), 2)
+    assert grid[:, 0] == pytest.approx(heights, rel=1e-15)
+    assert np.all(grid[:, 1] > 0)
+
+
+@pytest.mark.parametrize("height", [86000.0, 99000.0, 130000.0, 150000.0,
+                                    400000.0, 1000000.0])
+def test_pressure_grid_is_k_t_times_the_sum_of_the_number_densities(height):
+    """P = k T (n(N2) + n(O) + n(O2) + n(Ar) + n(He) + n(H))."""
+    total = env.number_density_N2(height)
+    for specie in ("O", "O2", "Ar", "He"):
+        total += env._number_density(specie, height)
+    if height >= env_const.lower_bound_H:
+        total += env._number_density_H(height)
+    expected = env_const.boltzman_k * env.temperature_us76(height) * total
+    assert _pressure(height) == pytest.approx(expected, rel=1e-10)
+
+
+@pytest.mark.parametrize("height", [86000.0, 100000.0, 120000.0, 149999.0])
+def test_pressure_grid_ignores_hydrogen_below_150_km(height, monkeypatch):
+    """H is defined from 150 km only: no hydrogen below, whatever it gives."""
+    reference = _pressure(height)
+    monkeypatch.setattr(env, "_number_density_H", lambda _height: 1.0e30)
+    assert _pressure(height) == pytest.approx(reference, rel=1e-12)
+
+
+@pytest.mark.parametrize("height", [150000.0, 300000.0, 1000000.0])
+def test_pressure_grid_counts_hydrogen_from_150_km(height, monkeypatch):
+    """At 150 km and above, H is part of the sum (a huge n(H) is seen)."""
+    reference = _pressure(height)
+    monkeypatch.setattr(env, "_number_density_H", lambda _height: 1.0e30)
+    assert _pressure(height) > 1.0e3 * reference
+
+
+def test_pressure_grid_adds_the_partial_pressure_of_hydrogen(monkeypatch):
+    """The gap with and without H is exactly k T n(H) (Dalton's law)."""
+    height = 400000.0
+    n_hydrogen = 2.0e10
+    monkeypatch.setattr(env, "_number_density_H", lambda _height: 0.0)
+    without_hydrogen = _pressure(height)
+    monkeypatch.setattr(env, "_number_density_H",
+                        lambda _height: n_hydrogen)
+    gap = _pressure(height) - without_hydrogen
+    expected = env_const.boltzman_k * env.temperature_us76(height) \
+        * n_hydrogen
+    assert gap == pytest.approx(expected, rel=1e-6)
+
+
+def test_pressure_grid_decreases_with_the_height():
+    """The pressure decreases from 86 to 1000 km."""
+    heights = np.geomspace(86000.0, 1000000.0, 25)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        pressures = env._pressure_grid(heights)[:, 1]
+    assert np.all(np.diff(pressures) < 0)
+
+
+def test_pressure_grid_is_continuous_where_hydrogen_appears():
+    """H is about 1e-5 of the total at 150 km: the jump of ln(P) is tiny.
+
+    Across 2 m, ln(P) changes by L'_P * 2 plus the small step of n(H).
+    """
+    slope = env._Lprime_thin_grid_pressure([150000.0])[0]
+    jump = np.log(_pressure(150001.0) / _pressure(149999.0)) - slope * 2.0
+    assert abs(jump) < 2e-5
+
+def test_pressure_grid_keeps_the_order_of_the_heights():
+    """Each row belongs to its own height, whatever the order given."""
+    heights = np.array([300000.0, 100000.0, 1000000.0, 100000.0])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        grid = env._pressure_grid(heights)
+    assert grid[:, 0].tolist() == heights.tolist()
+    assert grid[1, 1] == pytest.approx(grid[3, 1], rel=1e-15)
+    assert grid[1, 1] > grid[0, 1] > grid[2, 1]
+
+
+def test_pressure_grid_does_not_change_the_heights_given():
+    """The array of the caller is not modified."""
+    heights = np.array([86000.0, 200000.0, 1000000.0])
+    copy = heights.copy()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        env._pressure_grid(heights)
+    assert heights.tolist() == copy.tolist()
+
+
+def test_pressure_grid_is_reproducible():
+    """Same heights, same pressures to the last bit (a grid is stored)."""
+    heights = np.array([86000.0, 250000.0, 700000.0])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        first = env._pressure_grid(heights)
+        second = env._pressure_grid(heights)
+    assert first.tolist() == second.tolist()
+
+
+def test_pressure_grid_accepts_a_list_of_heights():
+    """A list works as well as an array."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        from_list = env._pressure_grid([100000.0, 200000.0])
+        from_array = env._pressure_grid(np.array([100000.0, 200000.0]))
+    assert from_list.tolist() == from_array.tolist()
+
+
+@pytest.mark.parametrize("height", [85999.0, 0.0, 1000001.0, 2.0e6])
+def test_pressure_grid_refuses_heights_out_of_the_domain(height):
+    """The equation 33c is used from 86 to 1000 km only."""
+    with pytest.raises(ValueError, match="not in"):
+        env._pressure_grid(np.array([height]))
