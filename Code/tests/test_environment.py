@@ -19,6 +19,20 @@ import dof_3.environment as env
 
 # --- Set of examples for testing ---
 
+# Heights away from every kink of T' (91, 110 and 120 km), from the change
+# of M (100 km) and from the appearance of H (150 km), by more than the
+# step of the finite difference below.
+LPRIME_PRESSURE_POINTS = [88000.0, 93000.0, 98000.0, 105000.0, 115000.0,
+                          125000.0, 140000.0, 160000.0, 200000.0, 300000.0,
+                          500000.0, 700000.0, 900000.0, 990000.0]
+LPRIME_PRESSURE_STEP = 300.0  # m, half-width of the finite difference
+
+# Heights crossing the three special points of the model, in ascending order.
+LPRIME_PRESSURE_MIXED = [86000.0, 90000.0, 100000.0, 120000.0, 149000.0,
+                         150000.0, 151000.0, 300000.0, 1.0e6]
+
+SPECIES_PRESSURE = ["N2", "O2", "O", "He", "Ar", "H"]
+
 R0 = 6356766.0  # m, effective Earth radius of the US76
 
 # (Z geometric in m, H geopotential in m). Reference values from the
@@ -3604,20 +3618,6 @@ def test_lprime_of_hydrogen_is_negative_and_continuous_at_500_km():
 # computed by the equation 33c with the number densities of each specie
 # computed without any grid (N2: eq 38, O, O2, Ar, He: eq 35, H: eq 39).
 # ---------------------------------------------------------------------------
-
-# Heights away from every kink of T' (91, 110 and 120 km), from the change
-# of M (100 km) and from the appearance of H (150 km), by more than the
-# step of the finite difference below.
-LPRIME_PRESSURE_POINTS = [88000.0, 93000.0, 98000.0, 105000.0, 115000.0,
-                          125000.0, 140000.0, 160000.0, 200000.0, 300000.0,
-                          500000.0, 700000.0, 900000.0, 990000.0]
-LPRIME_PRESSURE_STEP = 300.0  # m, half-width of the finite difference
-
-# Heights crossing the three special points of the model, in ascending order.
-LPRIME_PRESSURE_MIXED = [86000.0, 90000.0, 100000.0, 120000.0, 149000.0,
-                         150000.0, 151000.0, 300000.0, 1.0e6]
-
-SPECIES_PRESSURE = ["N2", "O2", "O", "He", "Ar", "H"]
 
 
 def exact_pressure(height):
