@@ -94,11 +94,13 @@ A = -76.3232  # K
 a = -19942.9  # m
 
 # Constants for the positive gradient temperature layer
-T9 = 240.0 # K
+T7 = 186.8673 # in Kelvin
+T9 = 240.0  # in Kelvin
+T10 = 360.0 # in Kelvin
+T11 = 999.2356 # in Kelvin
 
 # Constants for the exponential temperature layer
 lambda_exptemp = 0.00001875 # L_k9 / (T_inf - T_10) = 0.012 / (1000 - 360)
-T10 = 360.0     # K
 T_inf = 1000.0  # K
 T_zero = 273.15
 
@@ -195,4 +197,3 @@ grid_species = {
 diffusing_through_N2 = ["O", "O2"]
 diffusing_through_N2_O_O2 = ["Ar", "He"]
 diffusing_through_N2_O_O2_Ar_He = ["H"]
-T7 = 186.8673 # in Kelvin
