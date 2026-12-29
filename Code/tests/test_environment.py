@@ -12,12 +12,17 @@ import warnings
 
 import numpy as np
 import pytest
-from scipy import integrate
+from scipy import integrate, interpolate
 
 import dof_3.constants as env_const
 import dof_3.environment as env
 
 # --- Set of examples for testing ---
+
+P_LIMITS = [86000.0, 100000.0, 150000.0, 1000000.0]
+P_NB_POINTS = 300
+P_PRECISION = 5000
+P_CACHE = {}
 
 # Heights away from every kink of T' (91, 110 and 120 km), from the change
 # of M (100 km) and from the appearance of H (150 km), by more than the
@@ -3813,3 +3818,239 @@ def test_lprime_pressure_uses_m0_up_to_100_km_and_m_n2_above(monkeypatch):
     n2_calls = {m: hs for s, hs, m in calls if s == "N2"}
     assert n2_calls[env_const.M_o] == [99999.0, 100000.0]
     assert n2_calls[env_const.table_3["N2"][0]] == [100001.0, 150000.0]
+
+
+# ---------------------------------------------------------------------------
+# optimal_heights_pressure
+# Article (3DOF_GRILLE_OPTIMALE.md): same method as for the species, applied
+# to L = ln(P) of the equation 33c. The zones where L' is continuous are
+# 86 to 100 km (M = M0, then M(N2)), 100 to 150 km, and 150 to 1000 km (H
+# appears). The nodes of the grid sit on 100 and 150 km.
+# Two kinds of tests: the algorithm alone, with an analytic L' replacing
+# the one of the pressure (fast and exact), and the whole function with
+# the real L'_P, compared with a reference built here from a 1 km mesh and
+# with the pressure of the equation 33c computed without any grid.
+# ---------------------------------------------------------------------------
+
+def _patch_lprime_pressure(monkeypatch, slope):
+    """Replace L'_P by an analytic function of the height (m)."""
+    def fake(heights):
+        return [float(slope(height)) for height in heights]
+
+    monkeypatch.setattr(env, "_Lprime_thin_grid_pressure", fake)
+
+
+def optimal_heights_of_pressure():
+    """Optimal heights of the pressure, computed once (about 90 s)."""
+    if "heights" not in P_CACHE:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            P_CACHE["heights"] = env.optimal_heights_pressure(
+                P_NB_POINTS, P_PRECISION)
+    return P_CACHE["heights"]
+
+
+def pressure_reference():
+    """Splines of L' on a 1 km mesh, one per zone, from L'_P itself.
+
+    The second zone starts 1 m above 100 km, where M is the one of N2 (the
+    function takes M0 at exactly 100 km). Returns, for each zone, the
+    antiderivative L = ln(P) (up to a constant) and its integral of
+    sqrt(|L''|).
+    """
+    if "zones" not in P_CACHE:
+        zones = []
+        for lower, upper in zip(P_LIMITS[:-1], P_LIMITS[1:], strict=True):
+            start = lower + 1.0 if lower == P_LIMITS[1] else lower
+            mesh = np.arange(start, upper + 1.0, 1000.0)
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                values = env._Lprime_thin_grid_pressure(list(mesh))
+            spline = interpolate.CubicSpline(mesh, values)
+            dense = np.linspace(lower, upper, 20 * len(mesh))
+            weights = np.sqrt(np.abs(spline(dense, 1)))
+            zones.append((spline.antiderivative(),
+                          float(np.trapezoid(weights, dense))))
+        P_CACHE["zones"] = zones
+    return P_CACHE["zones"]
+
+
+def pressure_zone_integrals():
+    """Integral of sqrt(|L''|) of each zone, in the order of P_LIMITS."""
+    return [integral for _antiderivative, integral in pressure_reference()]
+
+
+def pressure_interpolation_errors(heights):
+    """Relative error of the interpolation of ln(P) at mid-intervals."""
+    zones = pressure_reference()
+    errors = []
+    for lower, upper in zip(heights[:-1], heights[1:], strict=True):
+        middle = 0.5 * (lower + upper)
+        index = int(np.searchsorted(P_LIMITS, middle)) - 1
+        ln_p = zones[index][0]
+        errors.append(abs(np.expm1(
+            ln_p(middle) - 0.5 * (ln_p(lower) + ln_p(upper)))))
+    return np.array(errors)
+
+
+def test_optimal_heights_of_pressure_size_bounds_and_order():
+    """N strictly increasing heights from 86 to 1000 km."""
+    heights = optimal_heights_of_pressure()
+    assert isinstance(heights, np.ndarray)
+    assert heights.shape == (P_NB_POINTS,)
+    assert heights[0] == 86000
+    assert heights[-1] == 1000000
+    assert np.all(np.diff(heights) > 0)
+
+
+@pytest.mark.parametrize("limit", [100000, 150000])
+def test_optimal_heights_of_pressure_have_nodes_at_the_zone_limits(limit):
+    """M changes at 100 km and H appears at 150 km: both are nodes."""
+    assert np.count_nonzero(optimal_heights_of_pressure() == limit) == 1
+
+
+def test_optimal_heights_of_pressure_follow_the_zone_integrals():
+    """The intervals of a zone are proportional to its integral (article)."""
+    heights = optimal_heights_of_pressure()
+    integrals = pressure_zone_integrals()
+    for lower, upper, integral in zip(P_LIMITS[:-1], P_LIMITS[1:], integrals,
+                                      strict=True):
+        count = np.count_nonzero((heights > lower) & (heights <= upper))
+        expected = (P_NB_POINTS - 1) * integral / sum(integrals)
+        assert count == pytest.approx(expected, abs=2)
+
+
+def test_optimal_heights_of_pressure_error_is_the_theoretical_minimum():
+    """The error is (I / (N - 1))^2 / 8 in every interval (article)."""
+    errors = pressure_interpolation_errors(optimal_heights_of_pressure())
+    theory = sum(pressure_zone_integrals())**2 \
+        / (8 * (P_NB_POINTS - 1)**2)
+    assert errors.mean() == pytest.approx(theory, rel=0.1)
+    assert errors.max() < 1.5 * theory
+
+
+@pytest.mark.parametrize(("name", "heights"), [
+    ("even", np.linspace(86000.0, 1000000.0, P_NB_POINTS)),
+    ("geomspace", np.geomspace(86000.0, 1000000.0, P_NB_POINTS)),
+])
+def test_optimal_heights_of_pressure_are_better_than_simple_grids(
+        name, heights):
+    """The maximum error is lower than with simple spacings."""
+    optimal = pressure_interpolation_errors(optimal_heights_of_pressure())
+    assert 2 * optimal.max() < pressure_interpolation_errors(heights).max()
+
+
+def test_optimal_heights_of_pressure_error_with_the_exact_pressure():
+    """Interpolating ln(P) of the eq 33c itself: same error as the theory.
+
+    The pressure is computed without any grid at the nodes and at the
+    middle of 20 intervals spread over the domain.
+    """
+    heights = optimal_heights_of_pressure()
+    theory = sum(pressure_zone_integrals())**2 \
+        / (8 * (P_NB_POINTS - 1)**2)
+    errors = []
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        for k in np.linspace(0, P_NB_POINTS - 2, 20).astype(int):
+            lower, upper = heights[k], heights[k + 1]
+            middle = 0.5 * (lower + upper)
+            errors.append(abs(np.expm1(
+                np.log(exact_pressure(middle))
+                - 0.5 * (np.log(exact_pressure(lower))
+                         + np.log(exact_pressure(upper))))))
+    assert max(errors) < 2 * theory
+
+
+@pytest.mark.parametrize("nb_points", [99, 10, 1, 0, -300])
+def test_optimal_heights_of_pressure_too_few_points_raise(nb_points):
+    """At least 100 points."""
+    with pytest.raises(ValueError, match="greater"):
+        env.optimal_heights_pressure(nb_points, P_PRECISION)
+
+
+@pytest.mark.parametrize("precision", [4999, 100, 0, -5000])
+def test_optimal_heights_of_pressure_coarse_mesh_raises(precision):
+    """A mesh below 5000 points is refused."""
+    with pytest.raises(ValueError, match="greater"):
+        env.optimal_heights_pressure(P_NB_POINTS, precision)
+
+
+@pytest.mark.parametrize("bad", ["300", 300.5, None, [300], True])
+def test_optimal_heights_of_pressure_wrong_type_raises(bad):
+    """Both arguments are integers."""
+    with pytest.raises(TypeError):
+        env.optimal_heights_pressure(bad, P_PRECISION)
+    with pytest.raises(TypeError):
+        env.optimal_heights_pressure(P_NB_POINTS, bad)
+
+
+# The tests below replace L'_P by an analytic function: they check the
+# algorithm (zones, weights, inversion) and run instantly.
+
+def test_algorithm_with_a_constant_curvature_gives_even_nodes(monkeypatch):
+    """L'' constant: sqrt|L''| constant, so the nodes are evenly spaced.
+
+    With 915 points the 914 intervals are 1 km wide, 14 + 50 + 850 per zone.
+    """
+    _patch_lprime_pressure(monkeypatch, lambda z: -1.0e-9 * z)
+    heights = env.optimal_heights_pressure(915, 5000)
+    assert heights == pytest.approx(np.arange(86000.0, 1000001.0, 1000.0),
+                                    abs=1e-6)
+
+
+def test_algorithm_equalises_the_integral_of_sqrt_of_the_curvature(
+        monkeypatch):
+    """L'' = -2 c z: phi = z^1.5, equal steps in z^1.5 inside each zone."""
+    _patch_lprime_pressure(monkeypatch, lambda z: -1.0e-12 * z**2)
+    heights = env.optimal_heights_pressure(400, 5000)
+    for lower, upper in zip(P_LIMITS[:-1], P_LIMITS[1:], strict=True):
+        zone = heights[(heights >= lower) & (heights <= upper)]
+        steps = np.diff(zone**1.5)
+        assert steps == pytest.approx(steps.mean(), rel=1e-2)
+
+
+def test_algorithm_gives_more_nodes_where_the_curvature_is_larger(
+        monkeypatch):
+    """The nodes are denser where |L''| is large (here, at high altitude)."""
+    _patch_lprime_pressure(monkeypatch, lambda z: -1.0e-12 * z**2)
+    heights = env.optimal_heights_pressure(400, 5000)
+    zone = heights[(heights >= 150000.0)]
+    steps = np.diff(zone)
+    assert steps[0] > steps[-1]
+
+
+def test_algorithm_computes_each_zone_on_its_own_mesh(monkeypatch):
+    """L'_P is never asked on a mesh crossing 100 or 150 km.
+
+    M changes at 100 km and H appears at 150 km: L' is not continuous
+    there, so the second derivative must not mix the two sides.
+    """
+    calls = []
+
+    def fake(heights):
+        calls.append(np.array(heights, dtype=float))
+        return [-1.0e-9 * height for height in heights]
+
+    monkeypatch.setattr(env, "_Lprime_thin_grid_pressure", fake)
+    env.optimal_heights_pressure(300, 5000)
+    assert len(calls) == 3
+    for (lower, upper), mesh in zip(
+            zip(P_LIMITS[:-1], P_LIMITS[1:], strict=True), calls,
+            strict=True):
+        assert mesh.min() == pytest.approx(lower)
+        assert mesh.max() == pytest.approx(upper)
+
+
+def test_algorithm_spreads_the_mesh_in_proportion_to_the_zone_widths(
+        monkeypatch):
+    """The 5000 mesh points are shared by width: 14, 50 and 850 km."""
+    sizes = []
+
+    def fake(heights):
+        sizes.append(len(heights))
+        return [-1.0e-9 * height for height in heights]
+
+    monkeypatch.setattr(env, "_Lprime_thin_grid_pressure", fake)
+    env.optimal_heights_pressure(300, 5000)
+    assert sizes == pytest.approx([77, 274, 4649], abs=1)
