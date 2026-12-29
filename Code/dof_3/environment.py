@@ -713,6 +713,25 @@ def _Lprime_thin_grid(
             # L'
             Lprime_thin_grid.append(-((M * g / (Rstar * T)) + Tprime/T))
 
+    # Particular case for H
+    elif specie == "H":
+        for height in heights:
+            # Variables
+            g = _gravitational_acceleration(height)
+            M_H = env_const.M_H
+            Rstar = env_const.gas_R
+            T = temperature_us76(height)
+            alpha = env_const.table_6["H"][0]
+            Tprime = _temperature_gradient(height)
+            phi_H = env_const.phi
+            D_H = _molecular_diff_coeff(height, specie)
+            n_H = _number_density_H(height)
+            # L'
+            first_part = -g * M_H / (Rstar * T)
+            second_part = -(1 + alpha) * (Tprime / T)
+            third_part = -phi_H / (D_H * n_H)
+            Lprime_thin_grid.append(first_part + second_part + third_part)
+
     # Default case, for O, O2, Ar, He
     else:
         for height in heights:
@@ -845,7 +864,7 @@ def optimal_heights_number_density(
             )
         )
 
-    # For N2 only the formula is different and M is used
+    # For N2 only, the formula is different and M is used
     if specie == "N2":
         for boundary, precision_zone \
         in zip(zone_boundaries[1:], precision_per_zone):
