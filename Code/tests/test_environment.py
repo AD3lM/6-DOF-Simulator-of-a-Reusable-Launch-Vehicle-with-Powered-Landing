@@ -2610,11 +2610,19 @@ def test_f_does_not_depend_on_the_type_of_the_height(specie):
         env._f_eq36(120000.0, specie), rel=1e-12)
 
 
-@pytest.mark.parametrize("specie", ["H", "N2"])
-def test_f_rejects_species_not_handled(specie):
-    """H and N2 do not follow eq 36 with eq 8 here."""
+def test_f_rejects_n2():
+    """N2 is the background gas: it has no D, so no f."""
     with pytest.raises(ValueError, match="not accepted"):
-        env._f_eq36(100000.0, specie)
+        env._f_eq36(100000.0, "N2")
+
+
+def test_f_rejects_h_with_a_key_error():
+    """H follows eq 39 and 40, not eq 36: it has no Table 3 or 7 entry.
+
+    The exception is the KeyError of the table lookup, which is accepted.
+    """
+    with pytest.raises(KeyError):
+        env._f_eq36(100000.0, "H")
 
 
 @pytest.mark.parametrize("height", [85999.0, 0.0, -1.0, 1000001.0, 2.0e6])
@@ -3058,9 +3066,9 @@ def test_optimal_heights_species_wrong_type_raises(nb_points, precision):
         env.optimal_heights_number_density(nb_points, precision, "O")
 
 
-@pytest.mark.parametrize("specie", ["H", "CO2", "", None])
+@pytest.mark.parametrize("specie", ["CO2", "", None])
 def test_optimal_heights_unknown_specie_raises(specie):
-    """H has its own equations (39 and 40): it is not handled here."""
+    """A specie that is not in the model is refused."""
     with pytest.raises((ValueError, KeyError, TypeError)):
         env.optimal_heights_number_density(300, PRECISION, specie)
 
@@ -3343,3 +3351,245 @@ def test_number_density_h_accepts_numeric_heights(height):
     value = hydrogen(height)
     assert np.isfinite(value)
     assert value > 0
+
+
+# Hydrogen: optimal heights, grid and L'
+# Article (3DOF_GRILLE_OPTIMALE.md and 3DOF_DERIVEE_LPRIME_H.md): same
+# method as for the other species, with two zones, 150 to 500 km and 500 to
+# 1000 km, since H is defined from 150 km (page 14 of the standard) and the
+# integral of eq 39 starts at Z11 = 500 km.
+# Choices of the implementation checked below: the integral term of eq 39 is
+# kept above 500 km, M(H) = 1.00794, and D(H) uses the five species.
+
+H_STEP = 100.0
+H_HEIGHTS = np.arange(150000.0, 1000000.0 + 1.0, H_STEP)
+H_LIMITS = [150000, 500000, 1000000]
+H_NB_POINTS = 100
+H_PRECISION = 5000
+H_CACHE = {}
+
+
+def fine_l_hydrogen():
+    """Return ln(n(H)) on a 100 m grid, from the equations 39 and 40.
+
+    The two integrals are cumulated on the whole grid and shifted to be zero
+    at 500 km, so that no function of the module computing n(H) is used.
+    """
+    if "L" not in H_CACHE:
+        k_z11 = round((500000.0 - H_HEIGHTS[0]) / H_STEP)
+        temperature = np.array([env.temperature_us76(z) for z in H_HEIGHTS])
+        gravity = np.array([env._gravitational_acceleration(z)
+                            for z in H_HEIGHTS])
+        diffusion = np.array([env._molecular_diff_coeff(z, "H")
+                              for z in H_HEIGHTS])
+        beta = 1 + env_const.table_6["H"][0]
+        tau = integrate.cumulative_trapezoid(
+            gravity * env_const.M_H / (env_const.gas_R * temperature),
+            H_HEIGHTS, initial=0.0)
+        tau -= tau[k_z11]
+        integral = integrate.cumulative_trapezoid(
+            env_const.phi / diffusion * (temperature / env_const.T11)**beta
+            * np.exp(tau), H_HEIGHTS, initial=0.0)
+        integral -= integral[k_z11]
+        density = (env_const.nH_11 - integral) \
+            * (env_const.T11 / temperature)**beta * np.exp(-tau)
+        H_CACHE["L"] = np.log(density)
+    return H_CACHE["L"]
+
+
+def optimal_heights_of_hydrogen():
+    """Optimal heights of H, computed once (about 90 s: the minimum mesh)."""
+    if "heights" not in H_CACHE:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            H_CACHE["heights"] = env.optimal_heights_number_density(
+                H_NB_POINTS, H_PRECISION, "H")
+    return H_CACHE["heights"]
+
+
+def hydrogen_zone_integral(lower, upper):
+    """Integral of sqrt(|L''|) on a zone, from the second differences."""
+    start = round((lower - H_HEIGHTS[0]) / H_STEP)
+    stop = round((upper - H_HEIGHTS[0]) / H_STEP)
+    values = fine_l_hydrogen()[start:stop + 1]
+    second = (values[2:] - 2 * values[1:-1] + values[:-2]) / H_STEP**2
+    weights = np.sqrt(np.abs(second))
+    return float(np.sum(0.5 * (weights[1:] + weights[:-1])) * H_STEP)
+
+
+def hydrogen_interpolation_errors(heights):
+    """Relative error of the linear interpolation of ln(n) at mid-intervals."""
+    values = np.interp(heights, H_HEIGHTS, fine_l_hydrogen())
+    middles = 0.5 * (heights[:-1] + heights[1:])
+    exact = np.interp(middles, H_HEIGHTS, fine_l_hydrogen())
+    return np.abs(np.exp(0.5 * (values[:-1] + values[1:]) - exact) - 1)
+
+
+@pytest.mark.parametrize("row", TABLE_VIII_H)
+def test_reference_of_hydrogen_matches_table_viii(row):
+    """The independent reference used below agrees with the Table VIII.
+
+    Same tolerances as the function: the standard neglects the integral term
+    above 500 km, the reference keeps it.
+    """
+    height, expected = row
+    k = round((height - H_HEIGHTS[0]) / H_STEP)
+    tolerance = 1e-3 if height <= 500000.0 else 4e-3
+    assert np.exp(fine_l_hydrogen()[k]) == pytest.approx(
+        expected, rel=tolerance)
+
+
+def test_hydrogen_domain_starts_at_150_km():
+    """Page 14: n(H) is defined from 150 km."""
+    assert env_const.lower_bound_H == 150000
+
+
+def test_molar_mass_of_hydrogen_is_the_atomic_one():
+    """No value in the standard: the atomic mass, not H2 (2.01594)."""
+    assert pytest.approx(1.00797, abs=1e-4) == env_const.M_H
+
+
+def test_integral_term_is_kept_above_500_km():
+    """The standard neglects it (0.18 % at 600 km, 0.30 % at 1000 km).
+
+    The implementation keeps it, so it differs from the diffusive
+    equilibrium by that amount.
+    """
+    alpha = env_const.table_6["H"][0]
+    for height, lowest, highest in ((600000.0, 0.0015, 0.0025),
+                                    (1000000.0, 0.0025, 0.0035)):
+        equilibrium = env_const.nH_11 \
+            * (env_const.T11 / env.temperature_us76(height))**(1 + alpha) \
+            * np.exp(-tau_by_simpson(height))
+        gap = 1 - hydrogen(height) / equilibrium
+        assert lowest < gap < highest
+
+
+def test_optimal_heights_of_hydrogen_size_bounds_and_order():
+    """N strictly increasing heights from 150 to 1000 km."""
+    heights = optimal_heights_of_hydrogen()
+    assert isinstance(heights, np.ndarray)
+    assert heights.shape == (H_NB_POINTS,)
+    assert heights[0] == 150000
+    assert heights[-1] == 1000000
+    assert np.all(np.diff(heights) > 0)
+
+
+def test_optimal_heights_of_hydrogen_have_a_node_at_500_km():
+    """The zones are cut at Z11 = 500 km: it is a node of the grid."""
+    assert np.count_nonzero(optimal_heights_of_hydrogen() == 500000) == 1
+
+
+def test_optimal_heights_of_hydrogen_follow_the_zone_integrals():
+    """The intervals of a zone are proportional to its integral (article)."""
+    heights = optimal_heights_of_hydrogen()
+    integrals = [hydrogen_zone_integral(a, b)
+                 for a, b in zip(H_LIMITS[:-1], H_LIMITS[1:], strict=True)]
+    for lower, upper, integral in zip(H_LIMITS[:-1], H_LIMITS[1:], integrals,
+                                      strict=True):
+        count = np.count_nonzero((heights > lower) & (heights <= upper))
+        expected = (H_NB_POINTS - 1) * integral / sum(integrals)
+        assert count == pytest.approx(expected, abs=2)
+
+
+def test_optimal_heights_of_hydrogen_error_is_the_theoretical_minimum():
+    """The error is (I / (N - 1))^2 / 8 in every interval (article)."""
+    errors = hydrogen_interpolation_errors(optimal_heights_of_hydrogen())
+    integral = sum(hydrogen_zone_integral(a, b)
+                   for a, b in zip(H_LIMITS[:-1], H_LIMITS[1:], strict=True))
+    theory = integral**2 / (8 * (H_NB_POINTS - 1)**2)
+    assert errors.mean() == pytest.approx(theory, rel=0.1)
+    assert errors.max() < 1.5 * theory
+
+
+@pytest.mark.parametrize(("name", "heights"), [
+    ("even", np.linspace(150000.0, 1000000.0, H_NB_POINTS)),
+    ("geomspace", np.geomspace(150000.0, 1000000.0, H_NB_POINTS)),
+])
+def test_optimal_heights_of_hydrogen_are_better_than_simple_grids(
+        name, heights):
+    """The maximum error is lower than with simple spacings."""
+    optimal = hydrogen_interpolation_errors(optimal_heights_of_hydrogen())
+    assert 2 * optimal.max() < hydrogen_interpolation_errors(heights).max()
+
+
+@pytest.mark.parametrize("nb_points", [99, 10, 1, 0, -300])
+def test_optimal_heights_of_hydrogen_too_few_points_raise(nb_points):
+    """At least 100 points."""
+    with pytest.raises(ValueError, match="greater"):
+        env.optimal_heights_number_density(nb_points, H_PRECISION, "H")
+
+
+def test_optimal_heights_of_hydrogen_coarse_mesh_raises():
+    """A mesh below 5000 points is refused."""
+    with pytest.raises(ValueError, match="greater"):
+        env.optimal_heights_number_density(H_NB_POINTS, 4999, "H")
+
+
+def test_grid_of_hydrogen_matches_table_viii():
+    """grid_number_density("H") gives the Table VIII at its heights."""
+    heights = np.array([row[0] for row in TABLE_VIII_H])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        grid = env.grid_number_density(heights, "H")
+    assert grid.shape == (len(TABLE_VIII_H), 2)
+    assert grid[:, 0] == pytest.approx(heights, rel=1e-12)
+    for (height, expected), value in zip(TABLE_VIII_H, grid[:, 1],
+                                         strict=True):
+        tolerance = 1e-3 if height <= 500000.0 else 4e-3
+        assert value == pytest.approx(expected, rel=tolerance)
+
+
+def test_interpolated_grid_of_hydrogen_matches_table_viii():
+    """The grid of the optimal heights, interpolated, gives the table.
+
+    The tolerance adds the interpolation error (about 1e-4 with 100 points)
+    to the one of the table.
+    """
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        grid = env.grid_number_density(optimal_heights_of_hydrogen(), "H")
+    for height, expected in TABLE_VIII_H:
+        tolerance = 1.5e-3 if height <= 500000.0 else 4.5e-3
+        assert env.interpolate_number_density(height, grid) == pytest.approx(
+            expected, rel=tolerance)
+
+
+@pytest.mark.parametrize("height", [160000.0, 200000.0, 300000.0, 450000.0,
+                                    600000.0, 800000.0, 950000.0])
+def test_lprime_of_hydrogen_is_the_derivative_of_ln_n(height):
+    """L' = -phi/(D n) - (1 + a) T'/T - g M(H)/(R* T) (eq 39 derived)."""
+    delta = 500.0
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        slope = (np.log(env._number_density_H(height + delta))
+                 - np.log(env._number_density_H(height - delta))) \
+            / (2 * delta)
+        value = env._Lprime_thin_grid("H", [height], None)[0]
+    assert value == pytest.approx(slope, rel=1e-3)
+
+
+@pytest.mark.parametrize("height", [200000.0, 500000.0, 900000.0])
+def test_lprime_of_hydrogen_without_flux_is_the_equilibrium_slope(
+        height, monkeypatch):
+    """With phi = 0 only the thermal and barometric terms remain."""
+    monkeypatch.setattr(env_const, "phi", 0.0)
+    alpha = env_const.table_6["H"][0]
+    expected = -(1 + alpha) * env._temperature_gradient(height) \
+        / env.temperature_us76(height) \
+        - env._gravitational_acceleration(height) * env_const.M_H \
+        / (env_const.gas_R * env.temperature_us76(height))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        value = env._Lprime_thin_grid("H", [height], None)[0]
+    assert value == pytest.approx(expected, rel=1e-9)
+
+
+def test_lprime_of_hydrogen_is_negative_and_continuous_at_500_km():
+    """n(H) decreases and L' has no jump at Z11 (zone cut, not a limit)."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        values = env._Lprime_thin_grid(
+            "H", [150000.0, 300000.0, 499999.0, 500001.0, 700000.0], None)
+    assert all(value < 0 for value in values)
+    assert values[3] == pytest.approx(values[2], rel=1e-4)
