@@ -689,7 +689,7 @@ def _Lprime_thin_grid(
         ) -> list:
     """Compute the Lprime grid for a thin mesh.
     
-    L' is different for N2 than it is for the other species.
+    L' is different for N2 and H than it is for the other species.
 
     Args:
         specie: The specie specified.
@@ -701,13 +701,15 @@ def _Lprime_thin_grid(
     """
     # Variable
     Lprime_thin_grid = []
+    Rstar = env_const.gas_R
+    M_H = env_const.M_H
+    phi_H = env_const.phi
 
     # Particular case for N2
     if specie == "N2":
         for height in heights:
             # Variables
             g = _gravitational_acceleration(height)
-            Rstar = env_const.gas_R
             T = temperature_us76(height)
             Tprime = _temperature_gradient(height)
             # L'
@@ -718,19 +720,18 @@ def _Lprime_thin_grid(
         for height in heights:
             # Variables
             g = _gravitational_acceleration(height)
-            M_H = env_const.M_H
-            Rstar = env_const.gas_R
             T = temperature_us76(height)
             alpha = env_const.table_6["H"][0]
             Tprime = _temperature_gradient(height)
-            phi_H = env_const.phi
             D_H = _molecular_diff_coeff(height, specie)
             n_H = _number_density_H(height)
             # L'
-            first_part = -g * M_H / (Rstar * T)
-            second_part = -(1 + alpha) * (Tprime / T)
-            third_part = -phi_H / (D_H * n_H)
-            Lprime_thin_grid.append(first_part + second_part + third_part)
+            barometric_part = -g * M_H / (Rstar * T)
+            thermal_part = -(1 + alpha) * (Tprime / T)
+            flux_part = -phi_H / (D_H * n_H)
+            Lprime_thin_grid.append(
+                    barometric_part + thermal_part + flux_part
+                )
 
     # Default case, for O, O2, Ar, He
     else:
@@ -835,7 +836,6 @@ def optimal_heights_number_density(
     precision_per_zone = []
     phi_per_zone = []
     heights_per_zone = []
-    prev_boundary = env_const.table_5[0][0]
     intervals = []
     I_list = []
     inverted = []
@@ -849,6 +849,12 @@ def optimal_heights_number_density(
             env_const.discontinuity_point_1,
             env_const.table_5[5][0]
         ]
+    elif specie == "H":
+        zone_boundaries = [
+            env_const.lower_bound_H,
+            env_const.table_5[4][0],
+            env_const.table_5[5][0]
+        ]
     else:
         zone_boundaries = [
             env_const.table_5[0][0],
@@ -856,11 +862,13 @@ def optimal_heights_number_density(
             env_const.table_5[5][0]
         ]
 
+    prev_boundary = zone_boundaries[0]
+
     # Operations on the zones
     for prev_zone, zone in zip(zone_boundaries[:-1], zone_boundaries[1:]):
         precision_per_zone.append(round(
             (zone - prev_zone) * precision \
-            / (env_const.table_5[5][0] - env_const.table_5[0][0])
+            / (zone_boundaries[-1] - zone_boundaries[0])
             )
         )
 
