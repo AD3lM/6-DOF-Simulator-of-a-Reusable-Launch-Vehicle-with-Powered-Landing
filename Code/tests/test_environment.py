@@ -379,6 +379,25 @@ TABLE_VIII_AR_HE = [
     (1000000.0, 2.188e-2, 4.850e11),
 ]
 
+# (Z geometric in m, n(H) in m^-3) read in the Table VIII of the US76
+# (pages 210 to 215), given with four significant digits. H exists from 150
+# to 1000 km only.
+TABLE_VIII_H = [
+    (150000.0, 3.767e11), (160000.0, 2.911e11), (170000.0, 2.386e11),
+    (180000.0, 2.041e11), (190000.0, 1.802e11), (200000.0, 1.630e11),
+    (210000.0, 1.501e11), (220000.0, 1.402e11), (230000.0, 1.324e11),
+    (240000.0, 1.261e11), (250000.0, 1.210e11), (260000.0, 1.167e11),
+    (270000.0, 1.131e11), (280000.0, 1.100e11), (290000.0, 1.073e11),
+    (300000.0, 1.049e11), (320000.0, 1.008e11), (340000.0, 9.741e10),
+    (360000.0, 9.450e10), (380000.0, 9.193e10), (400000.0, 8.960e10),
+    (420000.0, 8.745e10), (440000.0, 8.544e10), (460000.0, 8.354e10),
+    (480000.0, 8.173e10), (500000.0, 8.000e10), (520000.0, 7.838e10),
+    (550000.0, 7.602e10), (600000.0, 7.231e10), (650000.0, 6.883e10),
+    (700000.0, 6.556e10), (750000.0, 6.249e10), (800000.0, 5.961e10),
+    (850000.0, 5.690e10), (900000.0, 5.434e10), (950000.0, 5.194e10),
+    (1000000.0, 4.967e10),
+]
+
 # (Z geometric in m, T in K, n(N2) in m^-3) at heights where both the
 # temperature (table 5 and Table VIII) and N2 (Table VIII) are tabulated.
 DIFFUSION_POINTS = [
@@ -3160,3 +3179,167 @@ def test_diffusion_of_ar_and_he_follows_eq_8_with_the_sum_of_the_densities(
                               / env_const.T_zero)**b_i
     assert env._molecular_diff_coeff(86000.0, specie) == pytest.approx(
         expected, rel=1e-4)
+
+
+# _tau_eq40 and _number_density_H
+# Equations 39 and 40 of the US76 (page 14), from Z11 = 500 km.
+# tau(Z) = integral from Z11 to Z of g M(H) / (R* T) dZ
+# n(H) = [n11 - integral of phi / D(H) (T / T11)^(1 + alpha) exp(tau) dZ]
+#        (T11 / T)^(1 + alpha) exp(-tau)
+
+Z11 = 500000.0
+HYDROGEN_CACHE = {}
+
+
+def hydrogen(height):
+    """Return n(H), computed once: it is an integral of integrals."""
+    if height not in HYDROGEN_CACHE:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            HYDROGEN_CACHE[height] = env._number_density_H(height)
+    return HYDROGEN_CACHE[height]
+
+
+def tau_by_simpson(height, molar_mass=None):
+    """Independent value of tau: Simpson rule on 4001 points."""
+    molar_mass = env_const.M_H if molar_mass is None else molar_mass
+    heights = np.linspace(Z11, height, 4001)
+    values = np.array([env._gravitational_acceleration(z) * molar_mass
+                       / (env_const.gas_R * env.temperature_us76(z))
+                       for z in heights])
+    return float(integrate.simpson(values, x=heights))
+
+
+def test_tau_is_zero_at_z11():
+    """The integral starts at 500 km."""
+    assert env._tau_eq40(Z11) == 0
+
+
+@pytest.mark.parametrize("height", [150000.0, 300000.0, 450000.0, 600000.0,
+                                    800000.0, 1000000.0])
+def test_tau_matches_an_independent_integration(height):
+    """Equation 40 with g, T and M(H) integrated by the Simpson rule."""
+    assert env._tau_eq40(height) == pytest.approx(
+        tau_by_simpson(height), rel=1e-5)
+
+
+def test_tau_has_the_sign_of_the_height_above_z11():
+    """Negative below 500 km (the bounds are swapped), positive above."""
+    assert env._tau_eq40(300000.0) < 0
+    assert env._tau_eq40(700000.0) > 0
+
+
+def test_tau_increases_with_the_height():
+    """The integrand g M / (R* T) is positive: tau is increasing."""
+    values = [env._tau_eq40(float(z))
+              for z in np.linspace(150000.0, 1000000.0, 30)]
+    assert all(a < b for a, b in zip(values, values[1:], strict=False))
+
+
+def test_tau_is_proportional_to_the_molar_mass_of_hydrogen(monkeypatch):
+    """Doubling M(H) doubles tau."""
+    reference = env._tau_eq40(800000.0)
+    monkeypatch.setattr(env_const, "M_H", 2 * env_const.M_H)
+    assert env._tau_eq40(800000.0) == pytest.approx(2 * reference, rel=1e-5)
+
+
+def test_tau_order_of_magnitude_above_500_km():
+    """About 0.4 up to 1000 km: g M / (R* T) is about 8e-7 m^-1."""
+    assert 0.3 < env._tau_eq40(1000000.0) < 0.5
+
+
+@pytest.mark.parametrize("height", [200000, 600000.0, np.float64(800000)])
+def test_tau_accepts_numeric_heights(height):
+    """The height may be an int, a float or a numpy number."""
+    assert np.isfinite(env._tau_eq40(height))
+
+
+@pytest.mark.parametrize("row", TABLE_VIII_H)
+def test_number_density_h_matches_table_viii(row):
+    """H is the Table VIII value (rel 1e-3 up to 500 km, 4e-3 above).
+
+    Above 500 km the standard neglects the integral term of eq 39, which
+    weighs 0.18 % at 600 km and 0.30 % at 1000 km, and the implementation
+    keeps it: the tolerance covers it.
+    """
+    height, expected = row
+    tolerance = 1e-3 if height <= Z11 else 4e-3
+    assert hydrogen(height) == pytest.approx(expected, rel=tolerance)
+
+
+def test_number_density_h_at_z11_is_the_reference_value():
+    """At 500 km the integral and tau are zero: n(H)11 = 8e10 m^-3.
+
+    T(500 km) = 999.235602 K and T11 = 999.2356 K (rounded in the standard):
+    the ratio differs from 1 by 1e-9.
+    """
+    assert env._number_density_H(Z11) == pytest.approx(
+        env_const.nH_11, rel=1e-7)
+
+
+def test_number_density_h_decreases_with_the_height():
+    """Table VIII: n(H) decreases from 150 to 1000 km."""
+    values = [hydrogen(float(z)) for z in np.linspace(150000.0, 1000000.0, 20)]
+    assert all(a > b for a, b in zip(values, values[1:], strict=False))
+
+
+def test_number_density_h_is_negligible_below_150_km():
+    """Page 14: H is not defined below 150 km, it is negligible against N2."""
+    assert hydrogen(150000.0) < 1e-4 * env.number_density_N2(150000.0)
+
+
+@pytest.mark.parametrize("height", [200000.0, 400000.0, 700000.0, 1000000.0])
+def test_number_density_h_without_flux_is_the_diffusive_equilibrium(
+        height, monkeypatch):
+    """With phi = 0 the integral vanishes: n = n11 (T11/T)^(1+a) exp(-tau)."""
+    monkeypatch.setattr(env_const, "phi", 0.0)
+    alpha = env_const.table_6["H"][0]
+    expected = env_const.nH_11 \
+        * (env_const.T11 / env.temperature_us76(height))**(1 + alpha) \
+        * np.exp(-tau_by_simpson(height))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        assert env._number_density_H(height) == pytest.approx(
+            expected, rel=1e-5)
+
+
+@pytest.mark.parametrize("height", [250000.0, 400000.0, 700000.0, 1000000.0])
+def test_number_density_h_depends_linearly_on_the_flux(height, monkeypatch):
+    """n(H) = equilibrium - phi * J: doubling phi doubles the departure."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        monkeypatch.setattr(env_const, "phi", 0.0)
+        equilibrium = env._number_density_H(height)
+        monkeypatch.setattr(env_const, "phi", 7.2e11)
+        single = env._number_density_H(height)
+        monkeypatch.setattr(env_const, "phi", 1.44e12)
+        double = env._number_density_H(height)
+    assert equilibrium - double == pytest.approx(
+        2 * (equilibrium - single), rel=1e-4)
+
+
+def test_number_density_h_flux_lowers_it_above_500_km_and_raises_it_below():
+    """The integral term is positive above Z11 and negative below."""
+    alpha = env_const.table_6["H"][0]
+    for height, sign in ((700000.0, 1), (300000.0, -1)):
+        equilibrium = env_const.nH_11 \
+            * (env_const.T11 / env.temperature_us76(height))**(1 + alpha) \
+            * np.exp(-tau_by_simpson(height))
+        assert sign * (equilibrium - hydrogen(height)) > 0
+
+
+@pytest.mark.parametrize("height", [150000.0, 200000.0, 300000.0, 400000.0,
+                                    700000.0, 800000.0, 1000000.0])
+def test_number_density_h_has_no_integration_warning(height):
+    """The nested integrals converge without any warning."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        env._number_density_H(height)
+
+
+@pytest.mark.parametrize("height", [200000, np.float64(600000), 1000000])
+def test_number_density_h_accepts_numeric_heights(height):
+    """The height may be an int, a float or a numpy number."""
+    value = hydrogen(height)
+    assert np.isfinite(value)
+    assert value > 0
