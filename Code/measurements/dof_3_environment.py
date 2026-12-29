@@ -507,11 +507,40 @@ def save_grid(grid: np.ndarray, directory: str, file_name: str) -> Path:
 #grid_He = grid_number_density_constructor(901, 20001, "He")
 #grid_H = grid_number_density_constructor(901, 20001, "H")
 
-directory = None # Put your own directory here
+directory_number_density_grid = None # Put your own directory here
 
-#save_grid(grid_N2, directory, "optimal_grid_N2_901_20001")
-#save_grid(grid_O2, directory, "optimal_grid_O2_901_20001")
-#save_grid(grid_O, directory, "optimal_grid_O_901_20001")
-#save_grid(grid_Ar, directory, "optimal_grid_Ar_901_20001")
-#save_grid(grid_He, directory, "optimal_grid_He_901_20001")
-#save_grid(grid_H, directory, "optimal_grid_H_901_20001")
+#save_grid(grid_N2, directory_number_density_grid, 
+#           "optimal_grid_N2_901_20001")
+#save_grid(grid_O2, directory_number_density_grid, 
+#           "optimal_grid_O2_901_20001")
+#save_grid(grid_O,  directory_number_density_grid, 
+#           "optimal_grid_O_901_20001")
+#save_grid(grid_Ar, directory_number_density_grid, 
+#           "optimal_grid_Ar_901_20001")
+#save_grid(grid_He, directory_number_density_grid, 
+#           "optimal_grid_He_901_20001")
+#save_grid(grid_H,  directory_number_density_grid, 
+#           "optimal_grid_H_901_20001")
+
+# ----------------------------------------------------------------------
+#                       PRESSURE GRID CONSTRUCTOR
+# ----------------------------------------------------------------------
+# This is not for measurement but only functions to creates/recreates
+# optimal grid if needed, to test different parameters for example.
+# ----------------------------------------------------------------------
+
+def pressure_grid_constructor(
+    nb_heights: int,
+    precision: int
+    ) -> np.ndarray:
+    """Create the optimal pressure grid."""
+    optimal_height_grid = env.optimal_heights_pressure(nb_heights,precision)
+
+    optimal_pressure_grid = env._pressure_grid(optimal_height_grid)
+
+    return optimal_pressure_grid
+
+pressure_grid = pressure_grid_constructor(901, 20001)
+directory_pressure_grid = None # Put your own directory here
+save_grid(pressure_grid, directory_pressure_grid, 
+          "optimal_pressure_grid_901_20001")
