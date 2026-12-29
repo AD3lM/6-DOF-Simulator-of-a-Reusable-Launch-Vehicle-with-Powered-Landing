@@ -31,7 +31,7 @@ table_3 = {
     "CH4": [16.04303, 0.000002],    # kg/kmol, dimensionless
     "H2":  [2.01594, 0.0000005]     # kg/kmol, dimensionless
 }
-M_O = 15.999 # kg/kmol, it cames from 
+M_O = 15.999 # kg/kmol, it cames from
 # https://www.ciaaw.org/abridged-atomic-weights.htm
 avogadro_Na = 6.022169e26 # kmol^-1
 gas_R = 8.31432e3 # Nm/(kmol*K)
@@ -124,7 +124,7 @@ eddy_diff_coef_regions = [
     115000, # meters
     1000000 # meters
 ]
-# A set of species dependent, thermal diffusion coefficients and two other 
+# A set of species dependent, thermal diffusion coefficients and two other
 # sets of species dependent constants.
 table_6 = {
 #   "Specie": [alpha_i, a_i, b_i]
@@ -135,21 +135,21 @@ table_6 = {
     "He": [-0.40, 1.700E21, 0.691],
     "H": [-0.25, 3.305E21, 0.500],
 }
-# Values of six sets of species dependant coefficients 
-# applicable to the empirical expression representing the flux 
-# term in the equation for number density of the four species 
+# Values of six sets of species dependant coefficients
+# applicable to the empirical expression representing the flux
+# term in the equation for number density of the four species
 # listed
 table_7 = {
     # [Qi, qi, Ui, ui, Wi, wi] for O, O2, Ar and He
     # units : [m{-3}, m{-3}, m, m, m{-3}, m{-3}]
     # qi is not zero for O for 86km <= Z <= 97km
-    "O": [-5.809644e-13, -3.416248e-12, 56903.11, 
+    "O": [-5.809644e-13, -3.416248e-12, 56903.11,
            97000.0, 2.706240e-14, 5.008765e-13],
-    "O2": [1.366212e-13, 0, 86000.0, 
+    "O2": [1.366212e-13, 0, 86000.0,
            None, 8.333333e-14, None],
-    "Ar": [9.434079e-14, 0, 86000.0, 
+    "Ar": [9.434079e-14, 0, 86000.0,
            None, 8.333333e-14, None],
-    "He": [-2.457369e-13, 0, 86000.0, 
+    "He": [-2.457369e-13, 0, 86000.0,
            None, 6.666667e-13, None]
 }
 # Number densities of various species at 86 km altitude

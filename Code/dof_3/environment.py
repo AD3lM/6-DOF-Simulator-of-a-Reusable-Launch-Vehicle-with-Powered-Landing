@@ -10,7 +10,6 @@ Description: Use the US76 documentation for the modelisation of the
 
 # Library
 from types import NoneType
-from collections.abc import Callable
 
 import numpy as np
 import scipy.integrate as integrate
@@ -18,8 +17,8 @@ import scipy.integrate as integrate
 import dof_3.constants as env_const
 import tools.checking as check
 
-# TODO: At the end of the implementation of the environment, compute the 
-# time of execution, reduce it, and ensure the checkings are made only 
+# TODO: At the end of the implementation of the environment, compute the
+# time of execution, reduce it, and ensure the checkings are made only
 # once before all of the computation.
 
 # =================================
@@ -319,7 +318,7 @@ def _gravitational_acceleration(
         Z: int | float | np.number
         ) -> int | float | np.number:
     """Compute the gravitational acceleration for different height values.
-    
+
     Given a geometric height, we compute the gravitational acceleration
     using the equation number 17 in the US76 documentation.
 
@@ -459,8 +458,8 @@ def _temperature_gradient(
         Z: int | float | np.number
         ) -> int | float | np.number :
     """Compute the temperature gradient from 86 to 1000km.
-    
-    It implements equations 26, 28, 30 and 32 to compute temperature 
+
+    It implements equations 26, 28, 30 and 32 to compute temperature
     gradient at different height layers.
 
     Args:
@@ -472,6 +471,7 @@ def _temperature_gradient(
     Raises:
         ValueError: Z is out of its interval.
         TypeError: If Z is not an int, a float or a np.number.
+
     """
     # Checking
     check.check_type([Z], (int, float, np.number))
@@ -483,15 +483,15 @@ def _temperature_gradient(
     for upper_bound_height, matching_function \
     in LAYERS_TEMPERATURE_GRADIENT.items():
         if upper_bound_height >= Z:
-            return matching_function(Z)   
+            return matching_function(Z)
 
 def _eddy_coeff_region_a(Z: int | float | np.number) -> int:
-    """eddy-diffusion coefficient between 86 and 95km, in m²/s"""
+    """eddy-diffusion coefficient between 86 and 95km, in m²/s."""
     # Checking
     check.check_type([Z], (int, float, np.number))
     check.check_interval([Z], [
-        [env_const.eddy_diff_coef_regions[0], 
-         np.nextafter(env_const.eddy_diff_coef_regions[1], 
+        [env_const.eddy_diff_coef_regions[0],
+         np.nextafter(env_const.eddy_diff_coef_regions[1],
                       env_const.eddy_diff_coef_regions[1] - 1)]
         ])
     return 120
@@ -499,12 +499,12 @@ def _eddy_coeff_region_a(Z: int | float | np.number) -> int:
 def _eddy_coeff_region_b(
         Z: int | float | np.number
         ) -> int | float | np.number:
-    """eddy-diffusion coefficient between 95 and 115km, in m²/s"""
+    """eddy-diffusion coefficient between 95 and 115km, in m²/s."""
     # Checking
     check.check_type([Z], (int, float, np.number))
     check.check_interval([Z], [
-        [env_const.eddy_diff_coef_regions[1], 
-         np.nextafter(env_const.eddy_diff_coef_regions[2], 
+        [env_const.eddy_diff_coef_regions[1],
+         np.nextafter(env_const.eddy_diff_coef_regions[2],
                       env_const.eddy_diff_coef_regions[2] - 1)]
         ])
 
@@ -514,11 +514,11 @@ def _eddy_coeff_region_b(
     return K7 * np.exp(1 - 400000000 / (400000000 - (Z - 95000)**2))
 
 def _eddy_coeff_region_c(Z: int | float | np.number) -> int:
-    """eddy-diffusion coefficient between 115 and 1000km, in m²/s"""
+    """eddy-diffusion coefficient between 115 and 1000km, in m²/s."""
     # Checking
     check.check_type([Z], (int, float, np.number))
     check.check_interval([Z], [
-        [env_const.eddy_diff_coef_regions[2], 
+        [env_const.eddy_diff_coef_regions[2],
          env_const.eddy_diff_coef_regions[3]]
         ])
 
@@ -528,17 +528,17 @@ def _eddy_coeff_region_c(Z: int | float | np.number) -> int:
 REGIONS_EDDY = {
     env_const.eddy_diff_coef_regions[1]: _eddy_coeff_region_a,
     env_const.eddy_diff_coef_regions[2]: _eddy_coeff_region_b,
-    np.nextafter(env_const.eddy_diff_coef_regions[3], 
+    np.nextafter(env_const.eddy_diff_coef_regions[3],
                  np.inf): _eddy_coeff_region_c
 }
 
 def _eddy_coeff_diff(
         Z: int | float | np.number
         ) -> int | float | np.number:
-    """Compute the height-dependent, eddy-diffusion coefficient (86-1000km)
-    
-    The eddy-diffusion coefficient has three different formulas for its 
-    three different regions : 
+    """Compute the height-dependent, eddy-diffusion coefficient (86-1000km).
+
+    The eddy-diffusion coefficient has three different formulas for its
+    three different regions :
     region A -> 86-95km; region B -> 95-115km; region C -> 115-1000km.
 
     Args:
@@ -550,11 +550,12 @@ def _eddy_coeff_diff(
     Raises:
         ValueError: Z is out of its interval.
         TypeError: If Z is not an int, a float or a np.number.
+
     """
     # Checking
     check.check_type([Z], (int, float, np.number))
     check.check_interval([Z], [
-        [env_const.eddy_diff_coef_regions[0], 
+        [env_const.eddy_diff_coef_regions[0],
          env_const.eddy_diff_coef_regions[3]]
         ])
 
@@ -562,19 +563,19 @@ def _eddy_coeff_diff(
     for upper_bound_height, matching_function \
     in REGIONS_EDDY.items():
         if upper_bound_height > Z:
-            return matching_function(Z)  
+            return matching_function(Z)
 
 def number_density_N2(
         Z: int | float | np.number
         ) -> int | float | np.number:
     """Compute the number density of N2.
-    
+
     It implements the precise formula written in the US76 standard for N2.
-    This function can be really long to compute for the whole simulation 
-    so it will stand as a reference. The idea is to use this really 
-    accurate but slow function to create a grid of number densities 
-    for N2 from 86 to 1000km so we can use it as a reference to 
-    interpolate values during the simulation. 
+    This function can be really long to compute for the whole simulation
+    so it will stand as a reference. The idea is to use this really
+    accurate but slow function to create a grid of number densities
+    for N2 from 86 to 1000km so we can use it as a reference to
+    interpolate values during the simulation.
 
     Args:
         Z: Geometric altitude in meters.
@@ -585,10 +586,11 @@ def number_density_N2(
     Raises:
         ValueError: Z is out of its interval.
         TypeError: If Z is not an int, a float or a np.number.
+
     """
     # Checking
     check.check_type([Z], (int, float, np.number))
-    check.check_interval([Z], [[env_const.table_5[0][0], 
+    check.check_interval([Z], [[env_const.table_5[0][0],
                                env_const.table_5[5][0]]])
 
     # Function to integrate
@@ -605,8 +607,8 @@ def number_density_N2(
     T7 = _isothermal_layer_temperature(Z7)
     Rstar = env_const.gas_R
     T = temperature_us76(Z)
-    
-    integral_z = integrate.quad(integrand, Z7, Z, args=(Rstar,), 
+
+    integral_z = integrate.quad(integrand, Z7, Z, args=(Rstar,),
                                 points=[env_const.discontinuity_point_1])
 
     return nb_dens_N2_7 * (T7 / T) * np.exp(-integral_z[0])
@@ -616,12 +618,12 @@ def grid_number_density(
         specie: str
         ) -> np.ndarray:
     """Create the number density grid.
-    
-    This will compute several number density for different altitude 
-    and save it in a array of arrays. This is a one time function use to 
+
+    This will compute several number density for different altitude
+    and save it in a array of arrays. This is a one time function use to
     compute number density at any heights.
-    This implementation is explicit but suboptimal because it computes 
-    multiple times the same integrals. Since it is a one time function, 
+    This implementation is explicit but suboptimal because it computes
+    multiple times the same integrals. Since it is a one time function,
     this is not important.
 
     Args:
@@ -644,10 +646,11 @@ def grid_number_density(
         TypeError: If any of the following occur:
             * The heights array is not a np.ndarray.
             * One height or more are not an integer or a float.
+
     """
     # Checkings
     check.check_type([heights], (np.ndarray,))
-    check.check_heights(heights, 
+    check.check_heights(heights,
                     [env_const.table_5[0][0], env_const.table_5[5][0]])
 
     grid = []
@@ -667,31 +670,32 @@ def _inside_integral_eq35(
         height: int | float | np.number,
         specie: str
     ) -> int | float | np.number | NoneType:
-    """The function inside the integral of equation 35.
-    
+    """Compute the function inside the integral of equation 35.
+
     Args:
         height: Height at which the function is evaluated.
         specie: Specie for which the function is evaluated.
-    
+
     Returns:
         The function value.
+
     """
     # Variable
     specie_coeff = env_const.table_7[specie]
 
     # Part of the computation
     part_1 = _f_eq36(height, specie)
-    part_2 = nb_dens_profile_adj(height, specie_coeff) 
+    part_2 = nb_dens_profile_adj(height, specie_coeff)
 
     return part_1 + part_2
 
 def _Lprime_thin_grid(
-        specie: str, 
+        specie: str,
         heights: int | float | np.number,
         M: float | NoneType
         ) -> list:
     """Compute the Lprime grid for a thin mesh.
-    
+
     L' is different for N2 and H than it is for the other species.
 
     Args:
@@ -701,6 +705,7 @@ def _Lprime_thin_grid(
 
     Returns:
         The grid of L'.
+
     """
     # Variable
     Lprime_thin_grid = []
@@ -749,26 +754,25 @@ def _Lprime_thin_grid(
     return Lprime_thin_grid
 
 def _operations_on_zone(
-        lower_bound: int, 
-        upper_bound: int, 
+        lower_bound: int,
+        upper_bound: int,
         mesh_points: int,
         M: float | NoneType,
         specie: str
         ) -> tuple[np.ndarray, np.ndarray]:
-    """Makes operations on the two continuous zone for the density number 
-    grid.
+    """Make operations on the two continuous zone for density number grid.
 
-    Compute the L' grid precisely, then computing L", the weights and then 
-    the phi function which helps determine the optimal height grid spacing 
+    Compute the L' grid precisely, then computing L", the weights and then
+    the phi function which helps determine the optimal height grid spacing
     to ensure minimal error for any density number computed at any height.
 
     Args:
-        lower_bound: The lower bound of the interval defining the L' grid. 
+        lower_bound: The lower bound of the interval defining the L' grid.
         upper_bound: The upper bound of the interval defining the L' grid.
         mesh_points: Number of points of the L' grid. 20001 is optimal.
         M: Molar mass of the coresponding zone. (discontinuity point).
         specie: The specie treated.
-        
+
     Returns:
         The phi function and the height grid, in this order.
 
@@ -777,6 +781,7 @@ def _operations_on_zone(
                 * The bounds and/or the mesh points are not an int.
                 * The molar mass is not a float.
         ValueError: the upper bound is lower or equal to the lower bound.
+
     """
     # Checkings
     check.check_type([lower_bound, upper_bound, mesh_points], (int, ))
@@ -790,7 +795,7 @@ def _operations_on_zone(
 
     # Computing L"
     Lsecond_thing_grid = np.gradient(
-            Lprime_thin_grid, 
+            Lprime_thin_grid,
             height_thinLprimegrid
         )
 
@@ -798,37 +803,37 @@ def _operations_on_zone(
     weights = np.sqrt(np.maximum(np.abs(Lsecond_thing_grid), 1e-20))
 
     # Computing phi
-    phi = integrate.cumulative_trapezoid(weights, 
-                                         height_thinLprimegrid, 
+    phi = integrate.cumulative_trapezoid(weights,
+                                         height_thinLprimegrid,
                                          initial=0)
 
     return phi, height_thinLprimegrid
-    
+
 def optimal_heights_number_density(
-        nb_points: int, 
+        nb_points: int,
         precision: int,
         specie: str
         ) -> np.ndarray:
-    """Compute the optimal height distribution to minimize the interpolation 
-    error.
-    
-    The optimal is defined in the related section of the report. Read it 
+    """Compute optimal height distribution to minimize interpolation error.
+
+    The optimal is defined in the related section of the report. Read it
     for more information on the demonstration.
 
     Args:
-        nb_points: The number of point desired, composing the optimal 
+        nb_points: The number of point desired, composing the optimal
         heights grid.
         precision: The number of point for the L' thin grid.
         specie: The specie concerned by the computation.
 
     Returns:
-        The optimal height grid to minimize the interpolation error over 
+        The optimal height grid to minimize the interpolation error over
         the number density value.
 
     Raises:
         ValueError: If any of the following occur:
                 * nb_points is not enough to ensure a good precision.
                 * precision is not enough to ensure a good precision.
+
     """
     # Checkings
     check.check_type([nb_points, precision], (int, ))
@@ -868,7 +873,7 @@ def optimal_heights_number_density(
     prev_boundary = zone_boundaries[0]
 
     # Operations on the zones
-    for prev_zone, zone in zip(zone_boundaries[:-1], zone_boundaries[1:]):
+    for prev_zone, zone in zip(zone_boundaries[:-1], zone_boundaries[1:], strict=False):
         precision_per_zone.append(round(
             (zone - prev_zone) * precision \
             / (zone_boundaries[-1] - zone_boundaries[0])
@@ -878,12 +883,12 @@ def optimal_heights_number_density(
     # For N2 only, the formula is different and M is used
     if specie == "N2":
         for boundary, precision_zone \
-        in zip(zone_boundaries[1:], precision_per_zone):
+        in zip(zone_boundaries[1:], precision_per_zone, strict=False):
             M = env_const.M_o if boundary == env_const.discontinuity_point_1\
                               else env_const.table_3["N2"][0]
             phi, heights = _operations_on_zone(
-                                prev_boundary, 
-                                boundary, 
+                                prev_boundary,
+                                boundary,
                                 precision_zone,
                                 M,
                                 specie
@@ -899,10 +904,10 @@ def optimal_heights_number_density(
     # Same formula for the rest of the species
     else:
         for boundary, precision_zone \
-        in zip(zone_boundaries[1:], precision_per_zone):
+        in zip(zone_boundaries[1:], precision_per_zone, strict=False):
             phi, heights = _operations_on_zone(
-                                prev_boundary, 
-                                boundary, 
+                                prev_boundary,
+                                boundary,
                                 precision_zone,
                                 None,
                                 specie
@@ -914,7 +919,7 @@ def optimal_heights_number_density(
 
             # To prepare the next zone
             prev_boundary = boundary
-    
+
     # Number of interval
     I_sum = sum(phi[-1] for phi in phi_per_zone)
     for phi in phi_per_zone[:-1]:
@@ -931,9 +936,9 @@ def optimal_heights_number_density(
     I_list.append(phi_per_zone[-1][-1])
 
     # Inverting
-    for interval, I, phi, heights in \
-    zip(intervals, I_list, phi_per_zone, heights_per_zone):
-        evenly_spaced = np.linspace(0, I, interval + 1)
+    for interval, I_element, phi, heights in \
+    zip(intervals, I_list, phi_per_zone, heights_per_zone, strict=False):
+        evenly_spaced = np.linspace(0, I_element, interval + 1)
         inverted.append(np.interp(evenly_spaced, phi, heights))
 
     # Concatenating the zones
@@ -944,30 +949,31 @@ def optimal_heights_number_density(
     optimal_heights = np.concatenate(inverted_concatenate)
 
     return optimal_heights
-  
+
 def interpolate_number_density(
-        height: int | float | np.number, 
+        height: int | float | np.number,
         grid: np.ndarray
         ) -> np.number:
     """Compute the number density for the specified height.
-    
-    It uses the pre computed grid for number density and interpolates 
-    it to get the number density at the specified height. It assumes that 
-    the grid comes from the function grid_number_density or the other 
-    one for the rest of the species, which integrates checkings ensuring 
-    no errors is made. Another grid coming from elsewhere is not guaranteed 
+
+    It uses the pre computed grid for number density and interpolates
+    it to get the number density at the specified height. It assumes that
+    the grid comes from the function grid_number_density or the other
+    one for the rest of the species, which integrates checkings ensuring
+    no errors is made. Another grid coming from elsewhere is not guaranteed
     to be correct and could lead to silent errors.
-    
+
     Args:
         height: The height at which number density is computed, in meter.
         grid: The pre computed grid of number density.
-        
+
     Returns:
         Number density at the specified height, in m^{-3}.
 
     Raises:
         TypeError: The height is not an int, a float or a np.number.
         ValueError: The height is out of the interval covered by the grid.
+
     """
     # Checkings
     check.check_type([height], (int, float, np.number))
@@ -985,9 +991,9 @@ def nb_dens_profile_adj(
         ) -> int | float | np.number:
     """Implement the empirical equation (37).
 
-    This expression is for the four species O, O2, Ar and He. 
-    They each have their own coefficients registered in the 
-    constants.py file. This is a hot function, so checkings 
+    This expression is for the four species O, O2, Ar and He.
+    They each have their own coefficients registered in the
+    constants.py file. This is a hot function, so checkings
     are assumed passed before.
 
     Args:
@@ -996,6 +1002,7 @@ def nb_dens_profile_adj(
 
     Returns:
         The computed value.
+
     """
     # Variables
     Qi = specie_coeff[0]
@@ -1024,9 +1031,9 @@ def _molecular_diff_coeff(
         ) -> int | float | np.number:
     """Molecular diffusion coefficient of the ith specie.
 
-    Implement equation 8 of the US76 standard for the height dependent, 
+    Implement equation 8 of the US76 standard for the height dependent,
     molecular diffusion coefficient of the ith species.
-    This is a hot function so checkings will be done before. Arguments are 
+    This is a hot function so checkings will be done before. Arguments are
     assumed right.
 
     Args:
@@ -1034,10 +1041,10 @@ def _molecular_diff_coeff(
         specie: The ith species.
 
     Returns:
-        The molecular diffusion coefficient for the specified specie 
+        The molecular diffusion coefficient for the specified specie
         and height.
 
-    Raises: 
+    Raises:
         ValueError: If the specie specified is not accepted by the standard.
 
     """
@@ -1064,7 +1071,7 @@ def _molecular_diff_coeff(
                             height, env_const.grid_species[element]
                         )
     else:
-        raise ValueError(f"The specie {specie} is not accepted for this" 
+        raise ValueError(f"The specie {specie} is not accepted for this"
                          "function. Only O, O2, Ar and He are.")
 
     return a_i / sigma_ni * (T / env_const.T_zero)**b_i
@@ -1083,16 +1090,17 @@ def _mean_molecular_weight(
         height: int | float | np.number
         ) -> int | float | np.number:
     """Compute the mean molecular weight.
-    
+
     Implments equation 20 of the US76 standard.
-    
+
     Args:
         species: list of the species used for the calculation.
         height: The specified height.
 
     Returns:
-        The mean molecular weight of the air and O for the species 
+        The mean molecular weight of the air and O for the species
         considered, in kg/kmol.
+
     """
     sum_niMi = 0.0
     sum_ni = 0.0
@@ -1104,7 +1112,7 @@ def _mean_molecular_weight(
         sum_ni += ni
 
     return sum_niMi / sum_ni
-        
+
 
 def _f_eq36(
         height: int | float | np.number,
@@ -1112,19 +1120,20 @@ def _f_eq36(
         ) -> int | float | np.number:
     """Implement the 36 equation.
 
-    This is a function of the height that is used to compute the number 
-    density of species for the equation 35. This is a hot function so 
+    This is a function of the height that is used to compute the number
+    density of species for the equation 35. This is a hot function so
     checkings will be done before. Arguments are assumed right.
-    For O and O2 only, the mean molecular weight is equal to Average molar 
-    mass of air at sea level below 100km, and to the N2 molar mass above 
+    For O and O2 only, the mean molecular weight is equal to Average molar
+    mass of air at sea level below 100km, and to the N2 molar mass above
     100km.
-    
+
     Args:
         specie: The specified specie for the function.
         height: The specified height.
 
     Returns:
         The value of this function f at the specified height, in m**{-1}
+
     """
     # Variables
     g = _gravitational_acceleration(height)
@@ -1160,14 +1169,15 @@ def _number_density(
 
     It implements the equation 35 from the standard US76 for the 4 species :
     O, O2, Ar and He. N2 is already implemented in a separate function
-    called _number_density_N2. 
-    
+    called _number_density_N2.
+
     Args:
         specie: The specie we compute the number density of.
         height: The specified height at which we compute the number density.
 
     Returns:
         The number density for a specie at a specified height, in m**{-3}.
+
     """
     # Variables
     n_i7 = env_const.table_9[specie]
@@ -1181,7 +1191,7 @@ def _number_density(
             + nb_dens_profile_adj(Z, env_const.table_7[specie])
 
     # Integral
-    integral, _ = integrate.quad(_f, Z7, height, args=(specie,), 
+    integral, _ = integrate.quad(_f, Z7, height, args=(specie,),
                                 points=[
                                     env_const.discontinuity_point_1,
                                     env_const.discontinuity_point_2
@@ -1191,12 +1201,12 @@ def _number_density(
     return n_i7 * (T_7 / T) * np.exp(-integral)
 
 def _tau_eq40(height: int | float | np.number) -> int | float | np.number:
-    """Computes tau, defined by equation 40 from US76 standard."""
+    """Compute tau, defined by equation 40 from US76 standard."""
     # Variables
     M_H = env_const.M_H
     Rstar = env_const.gas_R
     Z11 = env_const.table_5[4][0]
-    
+
     def integrand(Z, MH, R):
         # Variables
         g = _gravitational_acceleration(Z)
@@ -1204,10 +1214,10 @@ def _tau_eq40(height: int | float | np.number) -> int | float | np.number:
         return (g * MH) / (R * T)
 
     # Integrating
-    value, error = integrate.quad(integrand, 
-                                  Z11, 
-                                  height, 
-                                  args=(M_H, Rstar), 
+    value, error = integrate.quad(integrand,
+                                  Z11,
+                                  height,
+                                  args=(M_H, Rstar),
                                   epsabs=1e-6)
 
     return value
@@ -1215,14 +1225,14 @@ def _tau_eq40(height: int | float | np.number) -> int | float | np.number:
 def _number_density_H(
         height: int | float | np.number
         ) -> int | float | np.number:
-    """Computes the number density for H.
-    
+    """Compute the number density for H.
+
     It corresponds to the equation 39 of the US76 standard.
-    Since the eddy coefficient for H is zero, some simplifications can be 
-    made, and they lead to this formula. In the standard, the integral is 
-    neglected for heights above 500km. However, when compared with and 
-    without this term, the discrepancy is 0.18% at 600km and 0.30% at 
-    1000km. In this implementation there will be no simplification of this 
+    Since the eddy coefficient for H is zero, some simplifications can be
+    made, and they lead to this formula. In the standard, the integral is
+    neglected for heights above 500km. However, when compared with and
+    without this term, the discrepancy is 0.18% at 600km and 0.30% at
+    1000km. In this implementation there will be no simplification of this
     kind.
 
     Args:
@@ -1230,6 +1240,7 @@ def _number_density_H(
 
     Returns:
         The number density of H, in m**{-3}.
+
     """
     # Variables
     nH_11 = env_const.nH_11
@@ -1249,9 +1260,9 @@ def _number_density_H(
         return (phi/DH) * (T_int/T11) ** (1 + alpha) * np.exp(tau_int)
 
     # Integrating
-    value, error = integrate.quad(integrand, 
-                                  Z11, 
-                                  height, 
+    value, error = integrate.quad(integrand,
+                                  Z11,
+                                  height,
                                   args=(phi_H, T_11, alphaH),
                                   epsabs=1e-6,
                                   epsrel=1e-6)
@@ -1259,15 +1270,15 @@ def _number_density_H(
     return (nH_11 - value) * (T_11/T_ext) ** (1 + alphaH) * np.exp(-tau_ext)
 
 def _sum_number_densities():
-    """Make the sum of the number densities
-    
+    """Make the sum of the number densities.
+
     we need:
         - number densities function : not implemented
     """
 
 def _pressure_grid():
     """Implement the 33c equation and create a pressure grid once.
-    
+
     we need :
         - k : ok
         - T : implemented
@@ -1275,4 +1286,4 @@ def _pressure_grid():
     """
 
 def pressure_1000km():
-    """Interpolate the pressure by using the pressure grid computed once"""
+    """Interpolate the pressure by using the pressure grid computed once."""

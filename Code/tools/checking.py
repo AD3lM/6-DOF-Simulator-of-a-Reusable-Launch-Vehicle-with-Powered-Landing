@@ -106,7 +106,7 @@ def check_interval(elements: list, intervals: list) -> None:
                              f"{interval[1]}]. If not, then it is a nan")
 
 def check_greaterthan(
-        A: int | float | np.number, 
+        A: int | float | np.number,
         B: int | float | np.number
         ) -> None:
     """Check if A is greater than B."""
@@ -115,7 +115,7 @@ def check_greaterthan(
                          f" element {B}")
 
 def check_notequalto(
-        A: int | float | np.number, 
+        A: int | float | np.number,
         B: int | float | np.number
         ) -> None:
     """Check if A not equal to B."""
@@ -123,8 +123,7 @@ def check_notequalto(
         raise ValueError(f"The element {A} is equal to element {B}")
 
 def check_heights(heights: np.ndarray, interval: list) -> None:
-    """Check if each height is in the interval and is greater than the 
-    previous one."""
+    """Check if each height is in the interval and is ascending."""
     # Variables
     index = 0
     previous_height = None
@@ -141,14 +140,13 @@ def check_heights(heights: np.ndarray, interval: list) -> None:
         check_isnan(height, index)
 
         # If this is not the first height
-        if previous_height is not None:
-            if height <= previous_height:
-                raise ValueError(f"The height {height} is not greater than "
-                                 f"the previous one {previous_height}")
+        if previous_height is not None and height <= previous_height:
+            raise ValueError(f"The height {height} is not greater than "
+                             f"the previous one {previous_height}")
 
         if height < lower_bound or upper_bound < height:
             raise ValueError(f"The height {height} is out of bound")
-            
+
         previous_height = height
         index = index + 1
 
@@ -177,7 +175,7 @@ def check_isnan(element: np.number, index: int) -> None:
 #                         f"{axis}")
 
 # def check_minimum_len_array(array: np.ndarray, length: int) -> None:
-#     """Check if the array's length is greater or equal to the specified 
+#     """Check if the array's length is greater or equal to the specified
 #     length."""
 #     if len(array) < length:
 #         raise TypeError(f"The array is of length {len(array)} when it should"
