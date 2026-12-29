@@ -2346,23 +2346,23 @@ def test_diffusion_matches_eq_8_with_the_standard_tables(
     T and n(N2) come from the tables (4 to 5 significant digits).
     """
     expected = diffusion_from_the_standard(specie, temperature, density)
-    assert env._molecular_diff_coeff(specie, height) == pytest.approx(
+    assert env._molecular_diff_coeff(height, specie) == pytest.approx(
         expected, rel=2e-3)
 
 
 def test_diffusion_orders_of_magnitude_at_100_km():
     """Hand computation at 100 km: D(O) is about 59 m²/s, D(O2) 41 m²/s."""
-    assert env._molecular_diff_coeff("O", 100000.0) == pytest.approx(
+    assert env._molecular_diff_coeff(100000.0, "O") == pytest.approx(
         59.0, rel=2e-2)
-    assert env._molecular_diff_coeff("O2", 100000.0) == pytest.approx(
+    assert env._molecular_diff_coeff(100000.0, "O2") == pytest.approx(
         41.0, rel=2e-2)
 
 
 @pytest.mark.parametrize("height", [86000.0, 100000.0, 150000.0, 700000.0])
 def test_diffusion_ratio_of_o_to_o2_is_the_ratio_of_a_i(height):
     """Same gas, same exponent: the ratio only depends on a_i."""
-    ratio = (env._molecular_diff_coeff("O", height)
-             / env._molecular_diff_coeff("O2", height))
+    ratio = (env._molecular_diff_coeff(height, "O")
+             / env._molecular_diff_coeff(height, "O2"))
     assert ratio == pytest.approx(6.986e20 / 4.863e20, rel=1e-12)
 
 
@@ -2371,7 +2371,7 @@ def test_diffusion_increases_with_height(specie):
     """D strictly increases with height, as in the fig 1 of the US76."""
     heights = np.linspace(86000.0, 1000000.0, 600)
     values = np.array(
-        [env._molecular_diff_coeff(specie, z) for z in heights])
+        [env._molecular_diff_coeff(z, specie) for z in heights])
     assert np.all(np.diff(values) > 0)
 
 
@@ -2379,16 +2379,16 @@ def test_diffusion_increases_with_height(specie):
 @pytest.mark.parametrize("height", [86000.0, 88000.0, 90000.0])
 def test_diffusion_is_small_against_eddy_up_to_90_km(specie, height):
     """Fig 1 and page 7: up to 90 km, D is small compared with K."""
-    assert env._molecular_diff_coeff(specie, height) < 0.1 * (
+    assert env._molecular_diff_coeff(height, specie) < 0.1 * (
         env._eddy_coeff_diff(height))
 
 
 @pytest.mark.parametrize("specie", DIFFUSION_SPECIES)
 def test_diffusion_crosses_eddy_between_100_and_106_km(specie):
     """Fig 1: D is below K at 100 km and above it at 106 km."""
-    assert env._molecular_diff_coeff(specie, 100000.0) < (
+    assert env._molecular_diff_coeff(100000.0, specie) < (
         env._eddy_coeff_diff(100000.0))
-    assert env._molecular_diff_coeff(specie, 106000.0) > (
+    assert env._molecular_diff_coeff(106000.0, specie) > (
         env._eddy_coeff_diff(106000.0))
 
 
@@ -2396,7 +2396,7 @@ def test_diffusion_crosses_eddy_between_100_and_106_km(specie):
 def test_diffusion_is_larger_than_eddy_above_115_km(specie):
     """Page 7: above 115 km, K is zero and D takes over."""
     for height in (120000.0, 300000.0, 999999.0):
-        assert env._molecular_diff_coeff(specie, height) > (
+        assert env._molecular_diff_coeff(height, specie) > (
             env._eddy_coeff_diff(height))
 
 
@@ -2405,11 +2405,11 @@ def test_diffusion_is_larger_than_eddy_above_115_km(specie):
 def test_diffusion_is_inversely_proportional_to_the_number_density(
         specie, height, monkeypatch):
     """Doubling the densities of the grid halves D (eq 8)."""
-    reference = env._molecular_diff_coeff(specie, height)
+    reference = env._molecular_diff_coeff(height, specie)
     doubled = env.env_const.optimal_grid_N2.copy()
     doubled[:, 1] *= 2.0
     monkeypatch.setattr(env.env_const, "optimal_grid_N2", doubled)
-    assert env._molecular_diff_coeff(specie, height) == pytest.approx(
+    assert env._molecular_diff_coeff(height, specie) == pytest.approx(
         reference / 2.0, rel=1e-12)
 
 
@@ -2419,7 +2419,7 @@ def test_diffusion_is_inversely_proportional_to_the_number_density(
     np.int64(500000)])
 def test_diffusion_accepts_numeric_heights(specie, height):
     """The height may be an int, a float or a numpy number."""
-    value = env._molecular_diff_coeff(specie, height)
+    value = env._molecular_diff_coeff(height, specie)
     assert np.isfinite(value)
     assert value > 0
 
@@ -2427,35 +2427,57 @@ def test_diffusion_accepts_numeric_heights(specie, height):
 @pytest.mark.parametrize("specie", DIFFUSION_SPECIES)
 def test_diffusion_is_the_same_for_equal_heights_of_different_types(specie):
     """86000 as an int or as a float gives the same value."""
-    assert env._molecular_diff_coeff(specie, 120000) == pytest.approx(
-        env._molecular_diff_coeff(specie, 120000.0), rel=1e-12)
+    assert env._molecular_diff_coeff(120000, specie) == pytest.approx(
+        env._molecular_diff_coeff(120000.0, specie), rel=1e-12)
 
 
-@pytest.mark.parametrize("specie", ["H", "N2"])
+@pytest.mark.parametrize("specie", ["N2", "CO2", ""])
 def test_diffusion_rejects_species_not_handled(specie):
-    """H and N2 are in the table 6 but are not handled by this function."""
-    with pytest.raises(ValueError, match="not accepted"):
-        env._molecular_diff_coeff(specie, 100000.0)
+    """N2 is the background gas: it has no D here, nor the unknown species."""
+    with pytest.raises((ValueError, KeyError), match=r".+"):
+        env._molecular_diff_coeff(100000.0, specie)
+
+
+def test_diffusion_of_h_follows_eq_8_with_the_sum_of_the_five_species():
+    """H diffuses through N2, O, O2, Ar and He (the standard, page 14).
+
+    Checked at 86 km with the densities of the Table 9.
+    """
+    total = sum(TABLE_9_AT_86_KM[name]
+                for name in ("N2", "O", "O2", "Ar", "He"))
+    _, a_i, b_i = env_const.table_6["H"]
+    expected = a_i / total * (env.temperature_us76(86000.0)
+                              / env_const.T_zero)**b_i
+    assert env._molecular_diff_coeff(86000.0, "H") == pytest.approx(
+        expected, rel=1e-4)
+
+
+def test_diffusion_of_h_is_larger_than_the_one_of_the_other_species():
+    """H is the lightest: D(H) > D(He) > D(Ar) at 200 km (table 6)."""
+    values = {name: env._molecular_diff_coeff(200000.0, name)
+              for name in ("H", "He", "Ar", "O2")}
+    assert values["H"] > values["He"] > values["Ar"]
+    assert values["H"] > values["O2"]
 
 
 @pytest.mark.parametrize("height", [85999.0, 0.0, -1.0, 1000001.0, 2.0e6])
 def test_diffusion_outside_the_model_raises(height):
     """The temperature (or the grid) refuses heights outside 86-1000 km."""
     with pytest.raises(ValueError, match="interval"):
-        env._molecular_diff_coeff("O", height)
+        env._molecular_diff_coeff(height, "O")
 
 
 @pytest.mark.parametrize("height", NAN_VALUES)
 def test_diffusion_nan_height_raises(height):
     """A nan height is refused."""
     with pytest.raises(ValueError, match=r".+"):
-        env._molecular_diff_coeff("O", height)
+        env._molecular_diff_coeff(height, "O")
 
 
 @pytest.mark.parametrize("specie", ["Ar", "He"])
 def test_diffusion_of_argon_and_helium_is_available(specie):
     """Ar and He diffuse through N2 + O + O2: a positive finite value."""
-    value = env._molecular_diff_coeff(specie, 150000.0)
+    value = env._molecular_diff_coeff(150000.0, specie)
     assert np.isfinite(value)
     assert value > 0
 
@@ -3136,5 +3158,5 @@ def test_diffusion_of_ar_and_he_follows_eq_8_with_the_sum_of_the_densities(
     _, a_i, b_i = env_const.table_6[specie]
     expected = a_i / total * (env.temperature_us76(86000.0)
                               / env_const.T_zero)**b_i
-    assert env._molecular_diff_coeff(specie, 86000.0) == pytest.approx(
+    assert env._molecular_diff_coeff(86000.0, specie) == pytest.approx(
         expected, rel=1e-4)
