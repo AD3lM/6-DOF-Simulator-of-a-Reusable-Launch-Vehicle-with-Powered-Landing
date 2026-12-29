@@ -989,8 +989,8 @@ def nb_dens_profile_adj(
         return first_part
 
 def _molecular_diff_coeff(
-        specie: str,
-        height: int | float | np.number
+        height: int | float | np.number,
+        specie: str
         ) -> int | float | np.number:
     """Molecular diffusion coefficient of the ith specie.
 
@@ -1000,8 +1000,8 @@ def _molecular_diff_coeff(
     assumed right.
 
     Args:
-        specie: The ith species.
         height: The height at which we evaluate it.
+        specie: The ith species.
 
     Returns:
         The molecular diffusion coefficient for the specified specie 
@@ -1115,7 +1115,7 @@ def _f_eq36(
                 M = _mean_molecular_weight(["N2", "O", "O2"], height)
         else:
             M = env_const.M_o
-        Di = _molecular_diff_coeff(specie, height)
+        Di = _molecular_diff_coeff(height, specie)
 
         return g / (Rstar * T) * (Di / (Di + K)) \
                 * (Mi + M * K / Di + (alpha_i * Rstar / g) * dT_dZ)
@@ -1160,7 +1160,73 @@ def _number_density(
 
     return n_i7 * (T_7 / T) * np.exp(-integral)
 
-def _number_density_H(height: int | float | np.number) -> 
+def _tau_eq40(height: int | float | np.number) -> int | float | np.number:
+    """Computes tau, defined by equation 40 from US76 standard."""
+    # Variables
+    M_H = env_const.M_H
+    Rstar = env_const.gas_R
+    Z11 = env_const.table_5[4][0]
+    
+    def integrand(Z, MH, R):
+        # Variables
+        g = _gravitational_acceleration(Z)
+        T = temperature_us76(Z)
+        return (g * MH) / (R * T)
+
+    # Integrating
+    value, error = integrate.quad(integrand, 
+                                  Z11, 
+                                  height, 
+                                  args=(M_H, Rstar), 
+                                  epsabs=1e-6)
+
+    return value
+
+def _number_density_H(
+        height: int | float | np.number
+        ) -> int | float | np.number:
+    """Computes the number density for H.
+    
+    It corresponds to the equation 39 of the US76 standard.
+    Since the eddy coefficient for H is zero, some simplifications can be 
+    made, and they lead to this formula. In the standard, the integral is 
+    neglected for heights above 500km. However, when compared with and 
+    without this term, the discrepancy is 0.18% at 600km and 0.30% at 
+    1000km. In this implementation there will be no simplification of this 
+    kind.
+
+    Args:
+        height: The height at which to compute the number density, in meter.
+
+    Returns:
+        The number density of H, in m**{-3}.
+    """
+    # Variables
+    nH_11 = env_const.nH_11
+    phi_H = env_const.phi
+    T_11 = env_const.T11
+    alphaH = env_const.table_6["H"][0]
+    tau_ext = _tau_eq40(height)
+    Z11 = env_const.table_5[4][0]
+    T_ext = temperature_us76(height)
+
+    # Integrand
+    def integrand(Z, phi, T11, alpha):
+        # Variables
+        T_int = temperature_us76(Z)
+        DH = _molecular_diff_coeff(Z, "H")
+        tau_int = _tau_eq40(Z)
+        return (phi/DH) * (T_int/T11) ** (1 + alpha) * np.exp(tau_int)
+
+    # Integrating
+    value, error = integrate.quad(integrand, 
+                                  Z11, 
+                                  height, 
+                                  args=(phi_H, T_11, alphaH),
+                                  epsabs=1e-6,
+                                  epsrel=1e-6)
+
+    return (nH_11 - value) * (T_11/T_ext) ** (1 + alphaH) * np.exp(-tau_ext)
 
 def _sum_number_densities():
     """Make the sum of the number densities
