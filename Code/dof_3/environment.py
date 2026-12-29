@@ -1354,8 +1354,7 @@ def _Lprime_thin_grid_pressure(heights: list) -> list:
 
 def optimal_heights_pressure(
         nb_points: int,
-        precision: int,
-        specie: str
+        precision: int
         ) -> np.ndarray:
     """Compute optimal height distribution to minimize interpolation error.
 
@@ -1416,63 +1415,28 @@ def optimal_heights_pressure(
         height_thinLprimegrid = np.linspace(prev_boundary, 
                                             boundary, 
                                             precision_zone)
-        Lprime_thin_grid = _Lprime_thin_grid_pressure(specie, 
-                                             height_thinLprimegrid, 
-                                             M)
+        Lprime_thin_grid = _Lprime_thin_grid_pressure(height_thinLprimegrid)
 
-    # Computing L"
-    Lsecond_thing_grid = np.gradient(
-            Lprime_thin_grid,
-            height_thinLprimegrid
-        )
+        # Computing L"
+        Lsecond_thin_grid = np.gradient(
+                Lprime_thin_grid,
+                height_thinLprimegrid
+            )
 
-    # Computing the weights
-    weights = np.sqrt(np.maximum(np.abs(Lsecond_thing_grid), 1e-20))
+        # Computing the weights
+        weights = np.sqrt(np.maximum(np.abs(Lsecond_thin_grid), 1e-20))
 
-    # Computing phi
-    phi = integrate.cumulative_trapezoid(weights,
-                                            height_thinLprimegrid,
-                                            initial=0)
+        # Computing phi
+        phi = integrate.cumulative_trapezoid(weights,
+                                                height_thinLprimegrid,
+                                                initial=0)
 
-    # For N2 only, the formula is different and M is used
-    if specie == "N2":
-        for boundary, precision_zone \
-        in zip(zone_boundaries[1:], precision_per_zone, strict=False):
-            M = env_const.M_o if boundary == env_const.discontinuity_point_1\
-                              else env_const.table_3["N2"][0]
-            phi, heights = _operations_on_zone(
-                                prev_boundary,
-                                boundary,
-                                precision_zone,
-                                M,
-                                specie
-                            )
+        # For the current zone
+        phi_per_zone.append(phi)
+        heights_per_zone.append(height_thinLprimegrid)
 
-            # For the current zone
-            phi_per_zone.append(phi)
-            heights_per_zone.append(heights)
-
-            # To prepare next zone
-            prev_boundary = boundary
-
-    # Same formula for the rest of the species
-    else:
-        for boundary, precision_zone \
-        in zip(zone_boundaries[1:], precision_per_zone, strict=False):
-            phi, heights = _operations_on_zone(
-                                prev_boundary,
-                                boundary,
-                                precision_zone,
-                                None,
-                                specie
-                            )
-
-            # For the current zone
-            phi_per_zone.append(phi)
-            heights_per_zone.append(heights)
-
-            # To prepare the next zone
-            prev_boundary = boundary
+        # To prepare next zone
+        prev_boundary = boundary
 
     # Number of interval
     I_sum = sum(phi[-1] for phi in phi_per_zone)
@@ -1504,21 +1468,47 @@ def optimal_heights_pressure(
 
     return optimal_heights
 
-def _sum_number_densities():
-    """Make the sum of the number densities.
+def _pressure_grid(heights: np.ndarray) -> np.ndarray:
+    """Compute exact pressure for a grid of heights, corresponding to eq33c.
+    
+    It computes the pressure with the equation 33c of the US76 standard for
+    the grid of heights passed as argument. 
 
-    we need:
-        - number densities function : not implemented
+    Args:
+        heights: The grid of height at which to compute the pressure, in m.
+
+    Returns:
+        The grid of pressure at the specified heights, in Pa.
+        [
+            [height 1, pressure 1],
+            [height 2, pressure 2],
+            [height 3, pressure 3]
+            ...
+        ].
     """
+    # Variables
+    grid = []
+    species = {"N2", "O2", "O", "He", "Ar", "H"}
+    k = env_const.boltzman_k
+    
+    for height in heights:
+        # Variables
+        sum_number_densities = 0 
+        T = temperature_us76(height)
 
-def _pressure_grid():
-    """Implement the 33c equation and create a pressure grid once.
+        # Computations
+        for specie in species:
+            if specie == "N2":
+                sum_number_densities += number_density_N2(height)
+            elif specie == "H":
+                sum_number_densities += _number_density_H(height)
+            else:
+                sum_number_densities += _number_density(specie, height)
+        pressure = sum_number_densities * k * T
 
-    we need :
-        - k : ok
-        - T : implemented
-        - sigma n : not implemented
-    """
+        grid.append([height, pressure])
+
+    return np.array(grid)
 
 def pressure_1000km():
     """Interpolate the pressure by using the pressure grid computed once."""
