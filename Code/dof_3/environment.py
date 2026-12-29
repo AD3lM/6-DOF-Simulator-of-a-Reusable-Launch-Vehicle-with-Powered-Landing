@@ -1028,7 +1028,11 @@ def _molecular_diff_coeff(
             sigma_ni += interpolate_number_density(
                             height, env_const.grid_species[element]
                         )
-   #     # TODO :check what to do for H by comparing the gap
+    elif specie in env_const.diffusing_through_N2_O_O2_Ar_He:
+        for element in ["N2", "O2", "O", "Ar", "He"]:
+            sigma_ni += interpolate_number_density(
+                            height, env_const.grid_species[element]
+                        )
     else:
         raise ValueError(f"The specie {specie} is not accepted for this" 
                          "function. Only O, O2, Ar and He are.")
@@ -1119,7 +1123,9 @@ def _f_eq36(
         # K=0 -> Di / (Di + K) = 1 and M * K / Di = 0
         return g / (Rstar * T) * (Mi + (alpha_i * Rstar / g) * dT_dZ)
 
-def _number_density(specie: str, height: int | float | np.number):
+def _number_density(
+        specie: str, height: int | float | np.number
+        ) -> int | float | np.number:
     """Compute the number density for the different species.
 
     It implements the equation 35 from the standard US76 for the 4 species :
@@ -1153,6 +1159,8 @@ def _number_density(specie: str, height: int | float | np.number):
                                 epsabs=1e-6)
 
     return n_i7 * (T_7 / T) * np.exp(-integral)
+
+def _number_density_H(height: int | float | np.number) -> 
 
 def _sum_number_densities():
     """Make the sum of the number densities
