@@ -1269,6 +1269,241 @@ def _number_density_H(
 
     return (nH_11 - value) * (T_11/T_ext) ** (1 + alphaH) * np.exp(-tau_ext)
 
+def _Lprime_thin_grid_pressure(heights: list) -> list:
+    """Compute the Lprime pressure grid for a thin mesh.
+
+    L' is for the pressure : L'_P = T'/T + Σ wᵢ·Lᵢ'.
+    The heights are assumed to be in ascending order, and H is computed
+    for heights above 150km.
+
+    Args:
+        heights: Grid of heights at which to evaluate L', ascending order.
+
+    Returns:
+        The grid of L'.
+
+    """
+    # Variables
+    LPprime = []
+    Lprime_thin_grid = {}
+    species = {"N2": 0, "O2": 0, "O": 0, "He": 0, "Ar": 0, "H": 0}
+
+    # Li' computations
+    for specie in species:
+        if specie == "N2":
+            # At discontinuity  point, M changes.
+            zone_a = [height for height in heights 
+                      if height <= env_const.discontinuity_point_1]
+            zone_b = [height for height in heights 
+                      if height > env_const.discontinuity_point_1]
+            Lprime_a = _Lprime_thin_grid(specie, zone_a, env_const.M_o)
+            Lprime_b = _Lprime_thin_grid(specie, zone_b, 
+                                         env_const.table_3["N2"][0])
+            # Li'
+            Lprime_thin_grid[specie] = Lprime_a + Lprime_b
+
+        elif specie == "H":
+            # H starts at 150km
+            LHprimeH_zero = [0 for height in heights 
+                              if height < env_const.lower_bound_H]
+            heights_H = [height for height in heights 
+                         if height >= env_const.lower_bound_H]
+            # Li'
+            LHprime = _Lprime_thin_grid(specie, heights_H, None)
+            Lprime_thin_grid[specie] = LHprimeH_zero + LHprime
+
+        else:
+            # Li'
+            Lprime_thin_grid[specie] = _Lprime_thin_grid(specie, 
+                                                         heights, 
+                                                         None)
+
+    # Weighted Liprime terms computations
+    for height_index, height in enumerate(heights):
+        # Variables
+        T = temperature_us76(height)
+        Tprime = _temperature_gradient(height)
+        weighted_Liprime = []
+         
+        # Computing number density for each specie at this height
+        for specie in species:
+            if specie == "H" and height < env_const.lower_bound_H:
+                ni = 0
+            else :
+                ni = interpolate_number_density(
+                            height, 
+                            env_const.grid_species[specie]
+                        )
+                
+            species[specie] = ni
+
+        number_density_sum = sum(species.values())
+
+        # Sum of the product of the weight and Li'
+        for specie in species:
+            # Weight
+            weight = species[specie] / number_density_sum
+
+            weighted_Liprime.append(Lprime_thin_grid[specie][height_index] \
+                                    * weight)
+
+        # LPprime
+        LPprime.append(Tprime/T + sum(weighted_Liprime))
+
+    return LPprime
+
+def optimal_heights_pressure(
+        nb_points: int,
+        precision: int,
+        specie: str
+        ) -> np.ndarray:
+    """Compute optimal height distribution to minimize interpolation error.
+
+    The optimal is defined in the related section of the report. Read it
+    for more information on the demonstration.
+
+    Args:
+        nb_points: The number of point desired, composing the optimal
+        heights grid.
+        precision: The number of point for the L' thin grid.
+        specie: The specie concerned by the computation.
+
+    Returns:
+        The optimal height grid to minimize the interpolation error over
+        the pressure.
+
+    Raises:
+        ValueError: If any of the following occur:
+                * nb_points is not enough to ensure a good precision.
+                * precision is not enough to ensure a good precision.
+
+    """
+    # Checkings
+    check.check_type([nb_points, precision], (int, ))
+    check.check_greaterthan(precision, 5000)
+    check.check_greaterthan(nb_points, 100)
+
+    # Variables
+    precision_per_zone = []
+    phi_per_zone = []
+    heights_per_zone = []
+    intervals = []
+    I_list = []
+    inverted = []
+    inverted_concatenate = []
+
+    # Zones where the functions are continuous
+    zone_boundaries = [
+        env_const.table_5[0][0],
+        env_const.discontinuity_point_1,
+        env_const.lower_bound_H,
+        env_const.table_5[5][0]
+    ]
+
+    prev_boundary = zone_boundaries[0]
+
+    # Operations on the zones
+    for prev_zone, zone in zip(zone_boundaries[:-1], zone_boundaries[1:], strict=False):
+        precision_per_zone.append(round(
+            (zone - prev_zone) * precision \
+            / (zone_boundaries[-1] - zone_boundaries[0])
+            )
+        )
+
+    for boundary, precision_zone \
+    in zip(zone_boundaries[1:], precision_per_zone, strict=False):
+        # Computing the thin L' grid
+        height_thinLprimegrid = np.linspace(prev_boundary, 
+                                            boundary, 
+                                            precision_zone)
+        Lprime_thin_grid = _Lprime_thin_grid_pressure(specie, 
+                                             height_thinLprimegrid, 
+                                             M)
+
+    # Computing L"
+    Lsecond_thing_grid = np.gradient(
+            Lprime_thin_grid,
+            height_thinLprimegrid
+        )
+
+    # Computing the weights
+    weights = np.sqrt(np.maximum(np.abs(Lsecond_thing_grid), 1e-20))
+
+    # Computing phi
+    phi = integrate.cumulative_trapezoid(weights,
+                                            height_thinLprimegrid,
+                                            initial=0)
+
+    # For N2 only, the formula is different and M is used
+    if specie == "N2":
+        for boundary, precision_zone \
+        in zip(zone_boundaries[1:], precision_per_zone, strict=False):
+            M = env_const.M_o if boundary == env_const.discontinuity_point_1\
+                              else env_const.table_3["N2"][0]
+            phi, heights = _operations_on_zone(
+                                prev_boundary,
+                                boundary,
+                                precision_zone,
+                                M,
+                                specie
+                            )
+
+            # For the current zone
+            phi_per_zone.append(phi)
+            heights_per_zone.append(heights)
+
+            # To prepare next zone
+            prev_boundary = boundary
+
+    # Same formula for the rest of the species
+    else:
+        for boundary, precision_zone \
+        in zip(zone_boundaries[1:], precision_per_zone, strict=False):
+            phi, heights = _operations_on_zone(
+                                prev_boundary,
+                                boundary,
+                                precision_zone,
+                                None,
+                                specie
+                            )
+
+            # For the current zone
+            phi_per_zone.append(phi)
+            heights_per_zone.append(heights)
+
+            # To prepare the next zone
+            prev_boundary = boundary
+
+    # Number of interval
+    I_sum = sum(phi[-1] for phi in phi_per_zone)
+    for phi in phi_per_zone[:-1]:
+        I_phi = phi[-1]
+
+        # Saving data
+        intervals.append(round((nb_points - 1) * I_phi / I_sum)
+            )
+        I_list.append(I_phi)
+
+    # Adding the last element
+    nb_points_left = sum(points for points in intervals)
+    intervals.append((nb_points - 1) - nb_points_left)
+    I_list.append(phi_per_zone[-1][-1])
+
+    # Inverting
+    for interval, I_element, phi, heights in \
+    zip(intervals, I_list, phi_per_zone, heights_per_zone, strict=False):
+        evenly_spaced = np.linspace(0, I_element, interval + 1)
+        inverted.append(np.interp(evenly_spaced, phi, heights))
+
+    # Concatenating the zones
+    inverted_concatenate.append(inverted[0])
+    for zone_inverted in inverted[1:]:
+        inverted_concatenate.append(zone_inverted[1:])
+
+    optimal_heights = np.concatenate(inverted_concatenate)
+
+    return optimal_heights
+
 def _sum_number_densities():
     """Make the sum of the number densities.
 
