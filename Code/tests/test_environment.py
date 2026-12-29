@@ -3593,3 +3593,223 @@ def test_lprime_of_hydrogen_is_negative_and_continuous_at_500_km():
             "H", [150000.0, 300000.0, 499999.0, 500001.0, 700000.0], None)
     assert all(value < 0 for value in values)
     assert values[3] == pytest.approx(values[2], rel=1e-4)
+
+
+# ---------------------------------------------------------------------------
+# _Lprime_thin_grid_pressure
+# Equation 33c of the US76: P = k T sum(n_i), so, with w_i = n_i / sum(n_j)
+# and L_i = ln(n_i) (3DOF_DERIVEE_LPRIME_PRESSION.md):
+#     L'_P = d ln(P) / dZ = T'/T + sum(w_i L_i')
+# The reference used below is the finite difference of ln(P) where P is
+# computed by the equation 33c with the number densities of each specie
+# computed without any grid (N2: eq 38, O, O2, Ar, He: eq 35, H: eq 39).
+# ---------------------------------------------------------------------------
+
+# Heights away from every kink of T' (91, 110 and 120 km), from the change
+# of M (100 km) and from the appearance of H (150 km), by more than the
+# step of the finite difference below.
+LPRIME_PRESSURE_POINTS = [88000.0, 93000.0, 98000.0, 105000.0, 115000.0,
+                          125000.0, 140000.0, 160000.0, 200000.0, 300000.0,
+                          500000.0, 700000.0, 900000.0, 990000.0]
+LPRIME_PRESSURE_STEP = 300.0  # m, half-width of the finite difference
+
+# Heights crossing the three special points of the model, in ascending order.
+LPRIME_PRESSURE_MIXED = [86000.0, 90000.0, 100000.0, 120000.0, 149000.0,
+                         150000.0, 151000.0, 300000.0, 1.0e6]
+
+SPECIES_PRESSURE = ["N2", "O2", "O", "He", "Ar", "H"]
+
+
+def exact_pressure(height):
+    """Pressure of the equation 33c, without any grid (reference)."""
+    total = env.number_density_N2(height)
+    for specie in ("O", "O2", "Ar", "He"):
+        total += env._number_density(specie, height)
+    if height >= env_const.lower_bound_H:
+        total += env._number_density_H(height)
+    return env_const.boltzman_k * env.temperature_us76(height) * total
+
+
+def test_lprime_pressure_returns_one_float_per_height():
+    """One value per height, in the same order, all real numbers."""
+    values = env._Lprime_thin_grid_pressure(LPRIME_PRESSURE_MIXED)
+    assert len(values) == len(LPRIME_PRESSURE_MIXED)
+    assert all(np.isfinite(value) for value in values)
+    assert all(isinstance(value, float) for value in values)
+
+
+def test_lprime_pressure_of_an_empty_list_is_empty():
+    """No height, no value (and no exception)."""
+    assert env._Lprime_thin_grid_pressure([]) == []
+
+
+@pytest.mark.parametrize("height", LPRIME_PRESSURE_POINTS)
+def test_lprime_pressure_is_the_derivative_of_ln_of_the_pressure(height):
+    """L'_P against the centred difference of ln(P) of the eq 33c."""
+    step = LPRIME_PRESSURE_STEP
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        slope = (np.log(exact_pressure(height + step))
+                 - np.log(exact_pressure(height - step))) / (2 * step)
+        value = env._Lprime_thin_grid_pressure([height])[0]
+    assert value == pytest.approx(slope, rel=5e-4)
+
+
+@pytest.mark.parametrize(
+    ("lower", "upper", "nb_points"),
+    [(86000.0, 100000.0, 15),
+     (100001.0, 110000.0, 41),
+     (110000.0, 120000.0, 41),
+     (120000.0, 150000.0, 41),
+     (150000.0, 1.0e6, 341)])
+def test_lprime_pressure_integrates_to_the_pressure_ratio(
+        lower, upper, nb_points):
+    """The integral of L'_P gives ln(P(upper) / P(lower)) (eq 33c).
+
+    The segments stop at the kinks of T' (110, 120 km) and at the jump of
+    M (100 km), where the trapezoidal rule would not be accurate.
+    """
+    heights = np.linspace(lower, upper, nb_points)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        values = env._Lprime_thin_grid_pressure(list(heights))
+        expected = np.log(exact_pressure(upper) / exact_pressure(lower))
+    assert np.trapezoid(values, heights) == pytest.approx(expected, abs=1e-3)
+
+
+@pytest.mark.parametrize("height", [86000.0, 90000.0, 95000.0])
+def test_lprime_pressure_is_hydrostatic_in_the_mixed_region(height):
+    """Below 95 km the gases are mixed: L'_P is about -M0 g / (R* T).
+
+    The standard (eq 5) gives d ln(P) / dZ = -M g / (R* T). The gap to M0
+    comes from the mean molecular weight, a little under M0 above 86 km,
+    and from the flux terms, so the tolerance is 1 %.
+    """
+    expected = -env._gravitational_acceleration(height) \
+        * env_const.M_o / (env_const.gas_R * env.temperature_us76(height))
+    value = env._Lprime_thin_grid_pressure([height])[0]
+    assert value == pytest.approx(expected, rel=1e-2)
+
+
+def test_lprime_pressure_is_negative_over_the_whole_domain():
+    """The pressure decreases with the altitude from 86 to 1000 km."""
+    heights = list(np.linspace(86000.0, 1.0e6, 60))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        values = env._Lprime_thin_grid_pressure(heights)
+    assert all(value < 0 for value in values)
+
+
+def test_lprime_pressure_has_no_jump_where_hydrogen_appears():
+    """H is 1e-5 of the total at 150 km: L'_P is continuous there."""
+    below, at_limit, above = env._Lprime_thin_grid_pressure(
+        [149999.0, 150000.0, 150001.0])
+    assert at_limit == pytest.approx(below, rel=1e-4)
+    assert above == pytest.approx(at_limit, rel=1e-4)
+
+
+def test_lprime_pressure_does_not_depend_on_the_other_heights():
+    """Each value is the one of the same height computed alone.
+
+    It catches a wrong index between the lists of the species (H starts
+    at 150 km, so its list is shorter than the others).
+    """
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        together = env._Lprime_thin_grid_pressure(LPRIME_PRESSURE_MIXED)
+        alone = [env._Lprime_thin_grid_pressure([height])[0]
+                 for height in LPRIME_PRESSURE_MIXED]
+    assert together == pytest.approx(alone, rel=1e-12)
+
+
+# The functions below replace the species L' and the number densities by
+# fixed values, to check the structure of the formula only.
+
+def _patch_pressure_inputs(monkeypatch, lprimes, densities, calls=None):
+    """Replace _Lprime_thin_grid and interpolate_number_density."""
+    def fake_lprime(specie, heights, molar_mass):
+        if calls is not None:
+            calls.append((specie, list(heights), molar_mass))
+        return [lprimes[specie]] * len(heights)
+
+    def fake_density(_height, grid):
+        for specie in SPECIES_PRESSURE:
+            if grid is env_const.grid_species[specie]:
+                return densities[specie]
+        raise AssertionError("unknown grid")
+
+    monkeypatch.setattr(env, "_Lprime_thin_grid", fake_lprime)
+    monkeypatch.setattr(env, "interpolate_number_density", fake_density)
+
+
+def test_lprime_pressure_is_the_weighted_mean_plus_the_thermal_term(
+        monkeypatch):
+    """L'_P = T'/T + sum(w_i L_i') with w_i = n_i / sum(n_j)."""
+    height = 300000.0
+    lprimes = {"N2": -1e-5, "O2": -2e-5, "O": -3e-5, "He": -4e-5,
+               "Ar": -5e-5, "H": -6e-5}
+    densities = {"N2": 5.0, "O2": 1.0, "O": 2.0, "He": 1.0, "Ar": 0.5,
+                 "H": 0.5}
+    _patch_pressure_inputs(monkeypatch, lprimes, densities)
+    total = sum(densities.values())
+    mean = sum(densities[s] / total * lprimes[s] for s in densities)
+    expected = env._temperature_gradient(height) \
+        / env.temperature_us76(height) + mean
+    assert env._Lprime_thin_grid_pressure([height])[0] \
+        == pytest.approx(expected, rel=1e-12)
+
+
+def test_lprime_pressure_of_identical_species_is_that_slope_plus_thermal(
+        monkeypatch):
+    """Weights add up to 1: if every L_i' = c, then L'_P = T'/T + c."""
+    height = 200000.0
+    slope = -3.0e-5
+    _patch_pressure_inputs(
+        monkeypatch,
+        dict.fromkeys(SPECIES_PRESSURE, slope),
+        {"N2": 7.0, "O2": 1.0, "O": 3.0, "He": 0.2, "Ar": 0.1, "H": 0.3})
+    expected = env._temperature_gradient(height) \
+        / env.temperature_us76(height) + slope
+    assert env._Lprime_thin_grid_pressure([height])[0] \
+        == pytest.approx(expected, rel=1e-12)
+
+
+def test_lprime_pressure_gives_no_weight_to_hydrogen_below_150_km(
+        monkeypatch):
+    """Below 150 km H does not exist: it is neither asked nor weighted."""
+    height = 120000.0
+    calls = []
+    lprimes = dict.fromkeys(SPECIES_PRESSURE, -1.0e-5)
+    lprimes["H"] = 1.0  # absurd value: it would be seen if it counted
+    densities = dict.fromkeys(SPECIES_PRESSURE, 1.0)
+    _patch_pressure_inputs(monkeypatch, lprimes, densities, calls)
+    expected = env._temperature_gradient(height) \
+        / env.temperature_us76(height) - 1.0e-5
+    assert env._Lprime_thin_grid_pressure([height])[0] \
+        == pytest.approx(expected, rel=1e-12)
+    hydrogen_heights = [h for s, hs, _m in calls if s == "H" for h in hs]
+    assert all(h >= env_const.lower_bound_H for h in hydrogen_heights)
+
+
+def test_lprime_pressure_asks_hydrogen_only_from_150_km(monkeypatch):
+    """The heights given to the L' of H are the ones from 150 km."""
+    calls = []
+    _patch_pressure_inputs(
+        monkeypatch, dict.fromkeys(SPECIES_PRESSURE, -1.0e-5),
+        dict.fromkeys(SPECIES_PRESSURE, 1.0), calls)
+    env._Lprime_thin_grid_pressure(LPRIME_PRESSURE_MIXED)
+    hydrogen = [hs for s, hs, _m in calls if s == "H"]
+    assert hydrogen == [[150000.0, 151000.0, 300000.0, 1.0e6]]
+
+
+def test_lprime_pressure_uses_m0_up_to_100_km_and_m_n2_above(monkeypatch):
+    """Eq 38: M = M0 for Z <= 100 km, M(N2) above (100 km included in M0)."""
+    calls = []
+    _patch_pressure_inputs(
+        monkeypatch, dict.fromkeys(SPECIES_PRESSURE, -1.0e-5),
+        dict.fromkeys(SPECIES_PRESSURE, 1.0), calls)
+    env._Lprime_thin_grid_pressure(
+        [99999.0, 100000.0, 100001.0, 150000.0])
+    n2_calls = {m: hs for s, hs, m in calls if s == "N2"}
+    assert n2_calls[env_const.M_o] == [99999.0, 100000.0]
+    assert n2_calls[env_const.table_3["N2"][0]] == [100001.0, 150000.0]
