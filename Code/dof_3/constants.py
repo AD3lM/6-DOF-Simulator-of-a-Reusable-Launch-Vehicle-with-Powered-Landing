@@ -210,3 +210,7 @@ optimal_pressure_grid = np.load(
     Path(__file__).parent / "data" / "optimal_pressure_grid_901_20001.npy"
 )
 optimal_pressure_grid.flags.writeable = False
+optimal_log_pressure_grid = np.load(
+    Path(__file__).parent / "data" / "optimal_log_pressure_grid_901_20001.npy"
+)
+optimal_log_pressure_grid.flags.writeable = False

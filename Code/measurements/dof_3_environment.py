@@ -537,10 +537,11 @@ def pressure_grid_constructor(
     optimal_height_grid = env.optimal_heights_pressure(nb_heights,precision)
 
     optimal_pressure_grid = env._pressure_grid(optimal_height_grid)
+    optimal_pressure_grid[:, 1] = np.log(optimal_pressure_grid[:, 1])
 
     return optimal_pressure_grid
 
 pressure_grid = pressure_grid_constructor(901, 20001)
 directory_pressure_grid = None # Put your own directory here
 save_grid(pressure_grid, directory_pressure_grid,
-          "optimal_pressure_grid_901_20001")
+          "optimal_log_pressure_grid_901_20001")

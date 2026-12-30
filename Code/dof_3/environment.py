@@ -1514,7 +1514,7 @@ def _interpolate_pressure_1000km(
     """
     # Axes
     heights_grid = grid[:, 0]
-    pressure_grid = np.log(grid[:, 1])
+    pressure_grid = grid[:, 1]
 
     return np.exp(np.interp(height, heights_grid, pressure_grid))
 
@@ -1556,7 +1556,7 @@ def pressure_us76(
     else:
         pressure = _interpolate_pressure_1000km(
                             height,
-                            env_const.optimal_pressure_grid
+                            env_const.optimal_log_pressure_grid
                         )
 
     return pressure
