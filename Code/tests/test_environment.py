@@ -641,69 +641,11 @@ def test_both_numbers_raises(z, h):
         env.altitude_conversion(Z=z, H=h)
 
 
-@pytest.mark.parametrize("bad", INVALID_TYPES)
-def test_wrong_type_geometric_raises(bad):
-    """Z of a wrong type raises a TypeError."""
-    with pytest.raises(TypeError):
-        env.altitude_conversion(Z=bad, H=None)
-
-
-@pytest.mark.parametrize("bad", INVALID_TYPES)
-def test_wrong_type_geopotential_raises(bad):
-    """H of a wrong type raises a TypeError."""
-    with pytest.raises(TypeError):
-        env.altitude_conversion(Z=None, H=bad)
-
-
-@pytest.mark.parametrize("bad", INVALID_TYPES)
-def test_wrong_type_on_the_unused_argument_raises(bad):
-    """The type is checked on both arguments, even the one to be ignored."""
-    with pytest.raises(TypeError):
-        env.altitude_conversion(Z=1000.0, H=bad)
-
-
-@pytest.mark.parametrize("negative", [-1.0, -1, -1e-9, -1000.0, -R0])
-def test_negative_geometric_raises(negative):
-    """A negative geometric height is out of interval."""
-    with pytest.raises(ValueError, match="interval"):
-        env.altitude_conversion(Z=negative, H=None)
-
-
-@pytest.mark.parametrize("negative", [-1.0, -1, -1e-9, -1000.0])
-def test_negative_geopotential_raises(negative):
-    """A negative geopotential altitude is out of interval."""
-    with pytest.raises(ValueError, match="interval"):
-        env.altitude_conversion(Z=None, H=negative)
-
-
-@pytest.mark.parametrize("too_high", [R0, R0 - 0.0001, R0 + 1.0, 2 * R0, 1e9])
-def test_geopotential_too_high_raises(too_high):
-    """H >= r0 would divide by zero or give a negative height."""
-    with pytest.raises(ValueError, match="interval"):
-        env.altitude_conversion(Z=None, H=too_high)
-
+# The checkings (type, interval, nan) were removed from altitude_conversion
+# and _pressure_86km for the execution time: pressure_us76 makes them once.
+# They are tested on pressure_us76, the public function.
 
 NAN_VALUES = [float("nan"), np.nan, np.float32("nan"), np.float64("nan")]
-
-
-@pytest.mark.parametrize("nan", NAN_VALUES)
-def test_nan_geometric_raises(nan):
-    """A nan geometric height is refused."""
-    with pytest.raises(ValueError, match="nan"):
-        env.altitude_conversion(Z=nan, H=None)
-
-
-@pytest.mark.parametrize("nan", NAN_VALUES)
-def test_nan_geopotential_raises(nan):
-    """A nan geopotential altitude is refused."""
-    with pytest.raises(ValueError, match="nan"):
-        env.altitude_conversion(Z=None, H=nan)
-
-
-def test_error_message_gives_the_value():
-    """The interval error shows the faulty value."""
-    with pytest.raises(ValueError, match="-5"):
-        env.altitude_conversion(Z=-5.0, H=None)
 
 
 # =========================
@@ -1108,27 +1050,6 @@ def test_pressure_constants_are_not_modified():
     env._pressure_86km(40000.0)
     assert env.env_const.P_b == before
 
-
-@pytest.mark.parametrize("bad", [*INVALID_TYPES, None, np.array([1.0])])
-def test_pressure_wrong_type_raises(bad):
-    """Only a single real number is accepted."""
-    with pytest.raises(TypeError):
-        env._pressure_86km(bad)
-
-
-@pytest.mark.parametrize(
-    "outside", [-1000.0, -1.0, -1e-9, 86000.1, 1e9, np.inf])
-def test_pressure_out_of_interval_raises(outside):
-    """Below the sea level or above 86 km."""
-    with pytest.raises(ValueError, match="interval"):
-        env._pressure_86km(outside)
-
-
-@pytest.mark.parametrize("nan", NAN_VALUES)
-def test_pressure_nan_raises(nan):
-    """A nan altitude is refused."""
-    with pytest.raises(ValueError, match="nan"):
-        env._pressure_86km(nan)
 
 # =========================
 #   PRESSURE (86 - 1000km)

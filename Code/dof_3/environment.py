@@ -42,10 +42,6 @@ def altitude_conversion(
     Returns:
         The converted value in meters.
 
-    Raises:
-        ValueError: Z or H is out of their intervals.
-        TypeError: If H or Z are not int, float, np.number or None type.
-
     """
     if Z is None and isinstance(H, (int, float, np.number)):
         return env_const.ro * H / (env_const.ro - H)
@@ -263,10 +259,6 @@ def _pressure_86km(
 
     Returns:
         The pressure at the specified geometric height.
-
-    Raises:
-        ValueError: Z is out of its interval.
-        TypeError: If Z is not an int, a float or a np.number.
 
     """
     # Listing the keys of the constant dictionnary
@@ -1566,5 +1558,3 @@ def pressure_us76(
                         )
 
     return pressure
-
-# TODO: Renaming the priate functions, remoing the checkings for the concerned ones.
