@@ -9,6 +9,7 @@ Description: Testing all of the functions for the environment
 
 # Libraries
 import warnings
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -468,7 +469,7 @@ TABLE_GRAVITY = [
     (1000000.0, 7.3218),
 ]
 
-# nb_dens_profile_adj
+# _nb_dens_profile_adj
 # Coefficients [Qi, qi, Ui, ui, Wi, wi] read directly from the project's
 # own table_7 (constants.py), not from a local copy: this way, a units
 # or typo regression in table_7 (such as a wrong Ui) is actually caught
@@ -1052,31 +1053,31 @@ def test_us76_temperature_nan_raises(nan):
 @pytest.mark.parametrize(("h", "expected"), PRESSURE_BASES)
 def test_pressure_at_layer_bases(h, expected):
     """P at the base of each layer."""
-    assert env.pressure_86km(to_z(h)) == pytest.approx(expected, rel=1e-6)
+    assert env._pressure_86km(to_z(h)) == pytest.approx(expected, rel=1e-6)
 
 
 @pytest.mark.parametrize(("z", "expected"), TABLE_PRESSURES)
 def test_pressure_against_us76_table(z, expected):
     """P matches Table I on the whole model."""
-    assert env.pressure_86km(z) == pytest.approx(expected, rel=2e-4)
+    assert env._pressure_86km(z) == pytest.approx(expected, rel=2e-4)
 
 
 def test_pressure_at_sea_level_is_exact():
     """P0 = 101325 Pa."""
-    assert env.pressure_86km(0.0) == 101325.0
+    assert env._pressure_86km(0.0) == 101325.0
 
 
 @pytest.mark.parametrize("h", [base for base, _ in PRESSURE_BASES[1:]])
 def test_pressure_is_continuous(h):
     """No jump when going from one layer to the next."""
-    below = env.pressure_86km(to_z(h - 1e-6))
-    above = env.pressure_86km(to_z(h + 1e-6))
+    below = env._pressure_86km(to_z(h - 1e-6))
+    above = env._pressure_86km(to_z(h + 1e-6))
     assert below == pytest.approx(above, rel=1e-8)
 
 
 def test_pressure_is_decreasing():
     """P strictly decreases with the altitude and stays positive."""
-    values = [env.pressure_86km(z) for z in np.linspace(0.0, 86000.0, 5000)]
+    values = [env._pressure_86km(z) for z in np.linspace(0.0, 86000.0, 5000)]
     assert all(a > b for a, b in zip(values, values[1:], strict=False))
     assert values[-1] > 0
 
@@ -1087,9 +1088,9 @@ def test_pressure_hydrostatic_equilibrium(base, top, _gradient):
     h = (base + top) / 2
     step = 1.0
     z = to_z(h)
-    slope = (env.pressure_86km(to_z(h + step))
-             - env.pressure_86km(to_z(h - step))) / (2 * step)
-    density = (env.pressure_86km(z) * 28.9644
+    slope = (env._pressure_86km(to_z(h + step))
+             - env._pressure_86km(to_z(h - step))) / (2 * step)
+    density = (env._pressure_86km(z) * 28.9644
                / (8314.32 * env._molecular_scale_temperature(z)))
     assert slope == pytest.approx(-density * 9.80665, rel=1e-6)
 
@@ -1097,14 +1098,14 @@ def test_pressure_hydrostatic_equilibrium(base, top, _gradient):
 @pytest.mark.parametrize("value", VALID_NUMBERS)
 def test_pressure_accepted_number_types(value):
     """int, float and numpy numbers give the same result."""
-    assert env.pressure_86km(value) == pytest.approx(
-        env.pressure_86km(100.0), rel=1e-6)
+    assert env._pressure_86km(value) == pytest.approx(
+        env._pressure_86km(100.0), rel=1e-6)
 
 
 def test_pressure_constants_are_not_modified():
     """Calling the function does not alter the constant tables."""
     before = list(env.env_const.P_b)
-    env.pressure_86km(40000.0)
+    env._pressure_86km(40000.0)
     assert env.env_const.P_b == before
 
 
@@ -1112,7 +1113,7 @@ def test_pressure_constants_are_not_modified():
 def test_pressure_wrong_type_raises(bad):
     """Only a single real number is accepted."""
     with pytest.raises(TypeError):
-        env.pressure_86km(bad)
+        env._pressure_86km(bad)
 
 
 @pytest.mark.parametrize(
@@ -1120,14 +1121,14 @@ def test_pressure_wrong_type_raises(bad):
 def test_pressure_out_of_interval_raises(outside):
     """Below the sea level or above 86 km."""
     with pytest.raises(ValueError, match="interval"):
-        env.pressure_86km(outside)
+        env._pressure_86km(outside)
 
 
 @pytest.mark.parametrize("nan", NAN_VALUES)
 def test_pressure_nan_raises(nan):
     """A nan altitude is refused."""
     with pytest.raises(ValueError, match="nan"):
-        env.pressure_86km(nan)
+        env._pressure_86km(nan)
 
 # =========================
 #   PRESSURE (86 - 1000km)
@@ -2269,7 +2270,7 @@ def test_interpolate_nan_height_raises(nan):
         env.interpolate_number_density(nan, SMALL_GRID)
 
 
-# nb_dens_profile_adj
+# _nb_dens_profile_adj
 # It evaluates equation (37) of the US76, the empirical expression for
 # the flux term vi/(Di+K) used in the number-density equation (eq 35).
 
@@ -2277,21 +2278,21 @@ def test_interpolate_nan_height_raises(nan):
 @pytest.mark.parametrize(("height", "expected"), TABLE_7_O_VALUES)
 def test_flux_term_atomic_oxygen_between_86_and_97_km(height, expected):
     """Both terms of eq (37) are active for 86 <= Z <= 97 km (US76, p. 5)."""
-    assert env.nb_dens_profile_adj(
+    assert env._nb_dens_profile_adj(
         height, TABLE_7_O) == pytest.approx(expected, rel=1e-9)
 
 
 @pytest.mark.parametrize(("height", "expected"), TABLE_7_O_ABOVE_CUTOFF_VALUES)
 def test_flux_term_atomic_oxygen_above_97_km(height, expected):
     """Above 97 km, qi is zero: only the first term of eq (37) remains."""
-    assert env.nb_dens_profile_adj(
+    assert env._nb_dens_profile_adj(
         height, TABLE_7_O) == pytest.approx(expected, rel=1e-9)
 
 
 def test_flux_term_qi_cutoff_is_inclusive_and_abrupt():
     """97 km itself still uses the second term; just above, it drops it."""
-    at_boundary = env.nb_dens_profile_adj(O_QI_CUTOFF, TABLE_7_O)
-    just_above = env.nb_dens_profile_adj(97000.0001, TABLE_7_O)
+    at_boundary = env._nb_dens_profile_adj(O_QI_CUTOFF, TABLE_7_O)
+    just_above = env._nb_dens_profile_adj(97000.0001, TABLE_7_O)
     assert at_boundary == pytest.approx(-1.6319106255205214e-4, rel=1e-9)
     assert just_above == pytest.approx(-1.631910612359096e-4, rel=1e-9)
     assert at_boundary != pytest.approx(just_above, rel=1e-9)
@@ -2304,7 +2305,7 @@ def test_flux_term_is_zero_at_86_km_for_species_without_second_term(coeff):
     US76, p. 13: the quantity vi/(Di+K) "becomes zero at exactly 86
     km" for O2, Ar, and He.
     """
-    assert env.nb_dens_profile_adj(86000.0, coeff) == 0.0
+    assert env._nb_dens_profile_adj(86000.0, coeff) == 0.0
 
 
 @pytest.mark.parametrize(("coeff", "height", "expected"),
@@ -2312,7 +2313,7 @@ def test_flux_term_is_zero_at_86_km_for_species_without_second_term(coeff):
 def test_flux_term_matches_us76_for_species_without_second_term(
         coeff, height, expected):
     """Only the first term of eq (37) applies when qi = 0."""
-    assert env.nb_dens_profile_adj(
+    assert env._nb_dens_profile_adj(
         height, coeff) == pytest.approx(expected, rel=1e-9)
 
 
@@ -2321,7 +2322,7 @@ def test_flux_term_matches_us76_for_species_without_second_term(
     "height", [86000.0, 90000.0, 150000.0, 500000.0, 1000000.0])
 def test_flux_term_never_evaluates_the_unused_ui_and_wi(coeff, height):
     """The values ui and wi are None when qi = 0: must not be touched."""
-    env.nb_dens_profile_adj(height, coeff)  # must not raise TypeError
+    env._nb_dens_profile_adj(height, coeff)  # must not raise TypeError
 
 
 def test_flux_term_atomic_oxygen_peaks_in_magnitude_at_86_km():
@@ -2330,9 +2331,9 @@ def test_flux_term_atomic_oxygen_peaks_in_magnitude_at_86_km():
     US76, p. 13: "For atomic oxygen, however, all six of these
     coefficients contribute to maximizing this quantity for Z = 86 km."
     """
-    below = abs(env.nb_dens_profile_adj(85500.0, TABLE_7_O))
-    at_86_km = abs(env.nb_dens_profile_adj(86000.0, TABLE_7_O))
-    above = abs(env.nb_dens_profile_adj(86500.0, TABLE_7_O))
+    below = abs(env._nb_dens_profile_adj(85500.0, TABLE_7_O))
+    at_86_km = abs(env._nb_dens_profile_adj(86000.0, TABLE_7_O))
+    above = abs(env._nb_dens_profile_adj(86500.0, TABLE_7_O))
     assert at_86_km > below
     assert at_86_km > above
 
@@ -2341,7 +2342,7 @@ def test_flux_term_atomic_oxygen_peaks_in_magnitude_at_86_km():
     "coeff", [TABLE_7_O, TABLE_7_O2, TABLE_7_AR, TABLE_7_HE])
 def test_flux_term_vanishes_far_from_the_turbopause(coeff):
     """The flux-correction term is negligible at the top of the model."""
-    assert abs(env.nb_dens_profile_adj(1000000.0, coeff)) < 1e-10
+    assert abs(env._nb_dens_profile_adj(1000000.0, coeff)) < 1e-10
 
 
 @pytest.mark.parametrize("coeff", list(env.env_const.table_7.values()))
@@ -2353,7 +2354,7 @@ def test_flux_term_runs_for_every_species_of_the_project(coeff, height):
     Regression check for the None values of ui/wi (O2, Ar, He) and for
     the qi cutoff of O, at any height covered by the model.
     """
-    assert np.isfinite(env.nb_dens_profile_adj(height, coeff))
+    assert np.isfinite(env._nb_dens_profile_adj(height, coeff))
 
 # _molecular_diff_coeff
 
@@ -3146,12 +3147,12 @@ def test_stored_grid_of_ar_and_he_matches_table_viii(specie, column, row):
     assert value == pytest.approx(row[column], rel=1e-3)
 
 
-def test_grid_species_holds_the_five_species():
-    """N2, O, O2, Ar and He each have their grid in constants.py."""
-    assert set(env_const.grid_species) == {"N2", "O", "O2", "Ar", "He"}
+def test_grid_species_holds_the_six_species():
+    """N2, O, O2, Ar, He and H each have their grid in constants.py."""
+    assert set(env_const.grid_species) == {"N2", "O", "O2", "Ar", "He", "H"}
 
 
-@pytest.mark.parametrize("specie", ["N2", "O", "O2", "Ar", "He"])
+@pytest.mark.parametrize("specie", ["N2", "O", "O2", "Ar", "He", "H"])
 def test_grid_species_are_read_only_constants(specie):
     """A grid is a constant: no accidental edit."""
     assert not env_const.grid_species[specie].flags.writeable
@@ -4219,3 +4220,232 @@ def test_pressure_grid_refuses_heights_out_of_the_domain(height):
     """The equation 33c is used from 86 to 1000 km only."""
     with pytest.raises(ValueError, match="not in"):
         env._pressure_grid(np.array([height]))
+
+
+# ---------------------------------------------------------------------------
+# _interpolate_pressure_1000km
+# Linear interpolation of ln(P) on the pressure grid (optimal heights of
+# optimal_heights_pressure, pressure of the equation 33c), from 86 to 1000
+# km. The grid is read here from its .npy file in dof_3/data.
+# ---------------------------------------------------------------------------
+
+PRESSURE_GRID_FILE = "optimal_pressure_grid_901_20001.npy"
+
+# A small hand-made grid: the expected values are easy to compute.
+SMALL_PRESSURE_GRID = np.array([[86000.0, 1.0], [90000.0, 1.0e-2],
+                                [100000.0, 1.0e-4]])
+
+# Heights away from the nodes, on both sides of 100 and 150 km.
+PRESSURE_INTERPOLATION_HEIGHTS = [86123.0, 91022.0, 99999.0, 100001.0,
+                                  120500.0, 149999.0, 150001.0, 200123.0,
+                                  333333.0, 546253.15, 777777.0, 999999.0]
+
+
+def stored_pressure_grid():
+    """Read the pressure grid stored in dof_3/data (once)."""
+    if "pressure_grid" not in P_CACHE:
+        path = Path(env_const.__file__).parent / "data" / PRESSURE_GRID_FILE
+        grid = np.load(path)
+        grid.flags.writeable = False
+        P_CACHE["pressure_grid"] = grid
+    return P_CACHE["pressure_grid"]
+
+
+def test_stored_pressure_grid_is_usable():
+    """The properties that the interpolation relies on."""
+    grid = stored_pressure_grid()
+    assert grid.shape == (901, 2)
+    assert np.all(np.isfinite(grid))
+    assert np.all(grid[:, 1] > 0)
+    assert np.all(np.diff(grid[:, 0]) > 0)
+    assert np.all(np.diff(grid[:, 1]) < 0)
+    assert grid[0, 0] == 86000
+    assert grid[-1, 0] == 1000000
+
+
+def test_stored_pressure_grid_has_nodes_where_the_zones_are_cut():
+    """100 km (change of M) and 150 km (H appears) are nodes."""
+    heights = stored_pressure_grid()[:, 0]
+    assert np.count_nonzero(heights == 100000) == 1
+    assert np.count_nonzero(heights == 150000) == 1
+
+
+def test_stored_pressure_grid_shares_its_intervals_among_the_zones():
+    """Optimal heights: 37, 276 and 587 intervals (same as the function)."""
+    heights = stored_pressure_grid()[:, 0]
+    counts = [np.count_nonzero((heights > lower) & (heights <= upper))
+              for lower, upper in zip(P_LIMITS[:-1], P_LIMITS[1:],
+                                      strict=True)]
+    assert counts == pytest.approx([37, 276, 587], abs=2)
+
+
+@pytest.mark.parametrize("index", [0, 1, 36, 37, 313, 314, 500, 899, 900])
+def test_interpolate_pressure_is_exact_at_the_nodes(index):
+    """At a node, the pressure of the grid is returned."""
+    height, pressure = stored_pressure_grid()[index]
+    assert env._interpolate_pressure_1000km(
+        height, stored_pressure_grid()) == pytest.approx(pressure, rel=1e-12)
+
+
+@pytest.mark.parametrize(("height", "expected"), [
+    (88000.0, 1.0e-1),                  # middle: geometric mean
+    (87000.0, 10**-0.5),                # a quarter
+    (95000.0, 1.0e-3),
+])
+def test_interpolate_pressure_is_linear_in_ln_p(height, expected):
+    """Between two nodes, ln(P) is linear."""
+    assert env._interpolate_pressure_1000km(
+        height, SMALL_PRESSURE_GRID) == pytest.approx(expected, rel=1e-12)
+
+
+@pytest.mark.parametrize("height", PRESSURE_INTERPOLATION_HEIGHTS)
+def test_interpolate_pressure_against_the_equation_33c(height):
+    """Close to the pressure computed without any grid (1.3e-5 expected)."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        expected = exact_pressure(height)
+    assert env._interpolate_pressure_1000km(
+        height, stored_pressure_grid()) == pytest.approx(expected, rel=5e-5)
+
+
+@pytest.mark.parametrize(("height", "expected"),
+                         TABLE_I_PRESSURES_ABOVE_86_KM)
+def test_interpolate_pressure_against_table_i(height, expected):
+    """Close to the Table I of the US76 (five digits, 1e-3 margin)."""
+    assert env._interpolate_pressure_1000km(
+        height, stored_pressure_grid()) == pytest.approx(expected, rel=1e-3)
+
+
+def test_interpolate_pressure_error_between_the_nodes_is_small():
+    """Mid-interval error against the eq 33c on 15 intervals: below 5e-5."""
+    grid = stored_pressure_grid()
+    errors = []
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        for k in np.linspace(0, len(grid) - 2, 15).astype(int):
+            middle = 0.5 * (grid[k, 0] + grid[k + 1, 0])
+            errors.append(abs(env._interpolate_pressure_1000km(middle, grid)
+                              / exact_pressure(middle) - 1))
+    assert max(errors) < 5e-5
+
+
+def test_interpolate_pressure_ln_p_is_better_than_p():
+    """Interpolating ln(P) beats the linear interpolation of P."""
+    grid = stored_pressure_grid()
+    middle = 0.5 * (grid[100, 0] + grid[101, 0])
+    exact = exact_pressure(middle)
+    linear = np.interp(middle, grid[:, 0], grid[:, 1])
+    assert abs(env._interpolate_pressure_1000km(middle, grid) - exact) \
+        < abs(linear - exact)
+
+
+def test_interpolate_pressure_is_positive_and_decreasing():
+    """Decreasing with the altitude, between and at the nodes."""
+    values = [env._interpolate_pressure_1000km(z, stored_pressure_grid())
+              for z in np.linspace(86000.0, 1000000.0, 500)]
+    assert min(values) > 0
+    assert np.all(np.diff(values) < 0)
+
+
+@pytest.mark.parametrize("index", [10, 200, 600])
+def test_interpolate_pressure_is_continuous_across_a_node(index):
+    """No jump when crossing a node."""
+    height = stored_pressure_grid()[index, 0]
+    grid = stored_pressure_grid()
+    below = env._interpolate_pressure_1000km(height - 1e-6, grid)
+    above = env._interpolate_pressure_1000km(height + 1e-6, grid)
+    assert below == pytest.approx(above, rel=1e-9)
+
+
+@pytest.mark.parametrize("height", [88000, 88000.0, np.int64(88000),
+                                    np.float32(88000), np.float64(88000)])
+def test_interpolate_pressure_accepted_height_types(height):
+    """int, float and numpy numbers."""
+    assert env._interpolate_pressure_1000km(
+        height, SMALL_PRESSURE_GRID) == pytest.approx(1.0e-1, rel=1e-6)
+
+
+def test_interpolate_pressure_returns_a_real_number():
+    """A single number, not an array."""
+    value = env._interpolate_pressure_1000km(
+        150000.0, stored_pressure_grid())
+    assert np.ndim(value) == 0
+    assert np.isfinite(value)
+
+
+def test_interpolate_pressure_two_rows_are_enough():
+    """The smallest usable grid."""
+    assert env._interpolate_pressure_1000km(
+        88000.0, SMALL_PRESSURE_GRID[:2]) == pytest.approx(1.0e-1, rel=1e-12)
+
+
+def test_interpolate_pressure_does_not_modify_the_grid():
+    """The grid given by the user is left untouched."""
+    grid = SMALL_PRESSURE_GRID.copy()
+    env._interpolate_pressure_1000km(88000.0, grid)
+    assert np.array_equal(grid, SMALL_PRESSURE_GRID)
+
+
+def test_interpolate_pressure_works_on_a_read_only_grid():
+    """The stored grid is read-only: the function must not write in it."""
+    grid = stored_pressure_grid()
+    assert not grid.flags.writeable
+    assert env._interpolate_pressure_1000km(120000.0, grid) > 0
+
+
+# The checkings are made by pressure_us76 only, for the execution time:
+# _interpolate_pressure_1000km assumes a valid height and a valid grid.
+# The cases below are given to pressure_us76, the public function.
+
+@pytest.mark.parametrize("bad", [*INVALID_TYPES, None])
+def test_pressure_us76_wrong_height_type_raises(bad):
+    """The height must be a single real number."""
+    with pytest.raises(TypeError):
+        env.pressure_us76(bad)
+
+
+@pytest.mark.parametrize("height", [-1.0, -0.001, 1000001.0, 2.0e6, np.inf])
+def test_pressure_us76_height_outside_the_model_raises(height):
+    """The model covers 0 to 1000 km: no silent clamping at the edges."""
+    with pytest.raises(ValueError, match="interval"):
+        env.pressure_us76(height)
+
+
+@pytest.mark.parametrize("nan", NAN_VALUES)
+def test_pressure_us76_nan_height_raises(nan):
+    """A nan height is refused."""
+    with pytest.raises(ValueError, match="interval"):
+        env.pressure_us76(nan)
+
+
+@pytest.mark.parametrize(("height", "expected"),
+                         [*TABLE_PRESSURES,
+                          *[row for row in TABLE_I_PRESSURES_ABOVE_86_KM
+                            if row[0] > 86000.0]])
+def test_pressure_us76_matches_table_i_from_0_to_1000_km(height, expected):
+    """The whole model against the Table I (five digits, 1e-3 margin)."""
+    assert env.pressure_us76(height) == pytest.approx(expected, rel=1e-3)
+
+
+def test_pressure_us76_uses_the_layers_up_to_86_km_included(monkeypatch):
+    """Z <= 86 km: equations 33a and 33b; above: the pressure grid."""
+    monkeypatch.setattr(env, "_pressure_86km", lambda _z: -1.0)
+    monkeypatch.setattr(env, "_interpolate_pressure_1000km",
+                        lambda _z, _grid: -2.0)
+    assert env.pressure_us76(0.0) == -1.0
+    assert env.pressure_us76(86000.0) == -1.0
+    assert env.pressure_us76(86000.5) == -2.0
+    assert env.pressure_us76(1000000.0) == -2.0
+
+
+def test_pressure_us76_is_continuous_at_86_km():
+    """The two methods of the standard agree to 2e-5 at 86 km."""
+    below = env.pressure_us76(86000.0)
+    above = env.pressure_us76(86000.001)
+    assert above == pytest.approx(below, rel=2e-5)
+
+
+def test_pressure_us76_decreases_with_the_height():
+    """The pressure decreases from the ground to 1000 km."""
+    values = [env.pressure_us76(z) for z in np.linspace(0.0, 1.0e6, 400)]
+    assert np.all(np.diff(values) < 0)

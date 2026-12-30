@@ -257,7 +257,7 @@ def temperature_us76(
 #             PRESSURE
 # =================================
 
-def pressure_86km(
+def _pressure_86km(
         Z: int | float | np.number
         ) -> int | float | np.number:
     """Compute the pressure for geometric height between 0 and 86 km.
@@ -685,7 +685,7 @@ def _inside_integral_eq35(
 
     # Part of the computation
     part_1 = _f_eq36(height, specie)
-    part_2 = nb_dens_profile_adj(height, specie_coeff)
+    part_2 = _nb_dens_profile_adj(height, specie_coeff)
 
     return part_1 + part_2
 
@@ -985,7 +985,7 @@ def interpolate_number_density(
 
     return np.exp(np.interp(height, heights_grid, number_density_grid))
 
-def nb_dens_profile_adj(
+def _nb_dens_profile_adj(
         height: int | float | np.number,
         specie_coeff: list
         ) -> int | float | np.number:
@@ -1188,7 +1188,7 @@ def _number_density(
     # Function to integrate
     def _f(Z, specie):
         return _f_eq36(Z, specie) \
-            + nb_dens_profile_adj(Z, env_const.table_7[specie])
+            + _nb_dens_profile_adj(Z, env_const.table_7[specie])
 
     # Integral
     integral, _ = integrate.quad(_f, Z7, height, args=(specie,),
@@ -1511,7 +1511,7 @@ def _pressure_grid(heights: np.ndarray) -> np.ndarray:
 
     return np.array(grid)
 
-def interpolate_pressure_1000km(
+def _interpolate_pressure_1000km(
         height: int | float | np.number,
         grid: np.ndarray
         ) -> np.number:
@@ -1569,11 +1569,11 @@ def pressure_us76(
 
     # Pressure below 86km included
     if height <= 86000:
-        pressure = pressure_86km(height)
+        pressure = _pressure_86km(height)
 
     # Pressure above 86km excluded
     else:
-        pressure = interpolate_pressure_1000km(
+        pressure = _interpolate_pressure_1000km(
                             height, 
                             env_const.optimal_pressure_grid
                         )
