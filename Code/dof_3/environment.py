@@ -33,7 +33,7 @@ def altitude_conversion(
 
     It converts the geometric height to geopotential altitude and
     vice versa. One argument need to be None to give the direction of
-    the conversion.
+    the conversion. Hot function, their is therefore no checkings.
 
     Args:
         Z: Geometric heights in meters.
@@ -47,19 +47,10 @@ def altitude_conversion(
         TypeError: If H or Z are not int, float, np.number or None type.
 
     """
-    # Checking
-    check.check_type([H, Z], (int, float, np.number, NoneType))
-
     if Z is None and isinstance(H, (int, float, np.number)):
-        # Checking
-        check.check_interval([H], [[0, env_const.ro-0.001]])
-
         return env_const.ro * H / (env_const.ro - H)
 
     elif H is None and isinstance(Z, (int, float, np.number)):
-        # Checking
-        check.check_interval([Z], [[0, np.inf]])
-
         return Z * env_const.ro / (env_const.ro + Z)
 
     else:
@@ -278,10 +269,6 @@ def _pressure_86km(
         TypeError: If Z is not an int, a float or a np.number.
 
     """
-    # Checking
-    check.check_type([Z], (int, float, np.number))
-    check.check_interval([Z], [[0, 86000]])
-
     # Listing the keys of the constant dictionnary
     list_keys = list(env_const.geopotential_heights.keys())
     # Converting to geopotential height
