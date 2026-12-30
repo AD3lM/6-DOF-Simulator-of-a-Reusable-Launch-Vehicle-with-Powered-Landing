@@ -4145,7 +4145,7 @@ def test_pressure_grid_refuses_heights_out_of_the_domain(height):
 
 # ---------------------------------------------------------------------------
 # _interpolate_pressure_1000km
-# Linear interpolation of ln(P) on the pressure grid (optimal heights of
+# Linear interpolation of ln(P) on the grid of ln(P) (optimal heights of
 # optimal_heights_pressure, pressure of the equation 33c), from 86 to 1000
 # km. The grid is read here from its .npy file in dof_3/data.
 # ---------------------------------------------------------------------------
@@ -4155,6 +4155,10 @@ PRESSURE_GRID_FILE = "optimal_pressure_grid_901_20001.npy"
 # A small hand-made grid: the expected values are easy to compute.
 SMALL_PRESSURE_GRID = np.array([[86000.0, 1.0], [90000.0, 1.0e-2],
                                 [100000.0, 1.0e-4]])
+# The interpolation works on the grid of ln(P), computed once.
+SMALL_LOG_PRESSURE_GRID = np.column_stack([
+    SMALL_PRESSURE_GRID[:, 0], np.log(SMALL_PRESSURE_GRID[:, 1])])
+LOG_GRID = env_const.optimal_log_pressure_grid
 
 # Heights away from the nodes, on both sides of 100 and 150 km.
 PRESSURE_INTERPOLATION_HEIGHTS = [86123.0, 91022.0, 99999.0, 100001.0,
@@ -4205,7 +4209,7 @@ def test_interpolate_pressure_is_exact_at_the_nodes(index):
     """At a node, the pressure of the grid is returned."""
     height, pressure = stored_pressure_grid()[index]
     assert env._interpolate_pressure_1000km(
-        height, stored_pressure_grid()) == pytest.approx(pressure, rel=1e-12)
+        height, LOG_GRID) == pytest.approx(pressure, rel=1e-12)
 
 
 @pytest.mark.parametrize(("height", "expected"), [
@@ -4216,7 +4220,8 @@ def test_interpolate_pressure_is_exact_at_the_nodes(index):
 def test_interpolate_pressure_is_linear_in_ln_p(height, expected):
     """Between two nodes, ln(P) is linear."""
     assert env._interpolate_pressure_1000km(
-        height, SMALL_PRESSURE_GRID) == pytest.approx(expected, rel=1e-12)
+        height, SMALL_LOG_PRESSURE_GRID) == pytest.approx(
+            expected, rel=1e-12)
 
 
 @pytest.mark.parametrize("height", PRESSURE_INTERPOLATION_HEIGHTS)
@@ -4226,7 +4231,7 @@ def test_interpolate_pressure_against_the_equation_33c(height):
         warnings.simplefilter("ignore")
         expected = exact_pressure(height)
     assert env._interpolate_pressure_1000km(
-        height, stored_pressure_grid()) == pytest.approx(expected, rel=5e-5)
+        height, LOG_GRID) == pytest.approx(expected, rel=5e-5)
 
 
 @pytest.mark.parametrize(("height", "expected"),
@@ -4234,12 +4239,12 @@ def test_interpolate_pressure_against_the_equation_33c(height):
 def test_interpolate_pressure_against_table_i(height, expected):
     """Close to the Table I of the US76 (five digits, 1e-3 margin)."""
     assert env._interpolate_pressure_1000km(
-        height, stored_pressure_grid()) == pytest.approx(expected, rel=1e-3)
+        height, LOG_GRID) == pytest.approx(expected, rel=1e-3)
 
 
 def test_interpolate_pressure_error_between_the_nodes_is_small():
     """Mid-interval error against the eq 33c on 15 intervals: below 5e-5."""
-    grid = stored_pressure_grid()
+    grid = LOG_GRID
     errors = []
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -4256,13 +4261,13 @@ def test_interpolate_pressure_ln_p_is_better_than_p():
     middle = 0.5 * (grid[100, 0] + grid[101, 0])
     exact = exact_pressure(middle)
     linear = np.interp(middle, grid[:, 0], grid[:, 1])
-    assert abs(env._interpolate_pressure_1000km(middle, grid) - exact) \
+    assert abs(env._interpolate_pressure_1000km(middle, LOG_GRID) - exact) \
         < abs(linear - exact)
 
 
 def test_interpolate_pressure_is_positive_and_decreasing():
     """Decreasing with the altitude, between and at the nodes."""
-    values = [env._interpolate_pressure_1000km(z, stored_pressure_grid())
+    values = [env._interpolate_pressure_1000km(z, LOG_GRID)
               for z in np.linspace(86000.0, 1000000.0, 500)]
     assert min(values) > 0
     assert np.all(np.diff(values) < 0)
@@ -4271,10 +4276,9 @@ def test_interpolate_pressure_is_positive_and_decreasing():
 @pytest.mark.parametrize("index", [10, 200, 600])
 def test_interpolate_pressure_is_continuous_across_a_node(index):
     """No jump when crossing a node."""
-    height = stored_pressure_grid()[index, 0]
-    grid = stored_pressure_grid()
-    below = env._interpolate_pressure_1000km(height - 1e-6, grid)
-    above = env._interpolate_pressure_1000km(height + 1e-6, grid)
+    height = LOG_GRID[index, 0]
+    below = env._interpolate_pressure_1000km(height - 1e-6, LOG_GRID)
+    above = env._interpolate_pressure_1000km(height + 1e-6, LOG_GRID)
     assert below == pytest.approx(above, rel=1e-9)
 
 
@@ -4283,13 +4287,12 @@ def test_interpolate_pressure_is_continuous_across_a_node(index):
 def test_interpolate_pressure_accepted_height_types(height):
     """int, float and numpy numbers."""
     assert env._interpolate_pressure_1000km(
-        height, SMALL_PRESSURE_GRID) == pytest.approx(1.0e-1, rel=1e-6)
+        height, SMALL_LOG_PRESSURE_GRID) == pytest.approx(1.0e-1, rel=1e-6)
 
 
 def test_interpolate_pressure_returns_a_real_number():
     """A single number, not an array."""
-    value = env._interpolate_pressure_1000km(
-        150000.0, stored_pressure_grid())
+    value = env._interpolate_pressure_1000km(150000.0, LOG_GRID)
     assert np.ndim(value) == 0
     assert np.isfinite(value)
 
@@ -4297,21 +4300,40 @@ def test_interpolate_pressure_returns_a_real_number():
 def test_interpolate_pressure_two_rows_are_enough():
     """The smallest usable grid."""
     assert env._interpolate_pressure_1000km(
-        88000.0, SMALL_PRESSURE_GRID[:2]) == pytest.approx(1.0e-1, rel=1e-12)
+        88000.0, SMALL_LOG_PRESSURE_GRID[:2]) == pytest.approx(
+            1.0e-1, rel=1e-12)
 
 
 def test_interpolate_pressure_does_not_modify_the_grid():
     """The grid given by the user is left untouched."""
-    grid = SMALL_PRESSURE_GRID.copy()
+    grid = SMALL_LOG_PRESSURE_GRID.copy()
     env._interpolate_pressure_1000km(88000.0, grid)
-    assert np.array_equal(grid, SMALL_PRESSURE_GRID)
+    assert np.array_equal(grid, SMALL_LOG_PRESSURE_GRID)
 
 
 def test_interpolate_pressure_works_on_a_read_only_grid():
     """The stored grid is read-only: the function must not write in it."""
-    grid = stored_pressure_grid()
-    assert not grid.flags.writeable
-    assert env._interpolate_pressure_1000km(120000.0, grid) > 0
+    assert not LOG_GRID.flags.writeable
+    assert env._interpolate_pressure_1000km(120000.0, LOG_GRID) > 0
+
+
+def test_stored_log_pressure_grid_is_the_log_of_the_pressure_grid():
+    """Same heights, ln(P) of the pressure grid in the second column.
+
+    The log grid is computed once to save the np.log at each call: it must
+    never drift from the pressure grid it comes from.
+    """
+    assert LOG_GRID.shape == stored_pressure_grid().shape
+    assert LOG_GRID[:, 0].tolist() == stored_pressure_grid()[:, 0].tolist()
+    assert LOG_GRID[:, 1] == pytest.approx(
+        np.log(stored_pressure_grid()[:, 1]), rel=1e-14)
+
+
+def test_stored_log_pressure_grid_is_a_read_only_constant():
+    """A grid is a constant: no accidental edit."""
+    assert not LOG_GRID.flags.writeable
+    assert np.all(np.isfinite(LOG_GRID))
+    assert np.all(np.diff(LOG_GRID[:, 1]) < 0)
 
 
 # The checkings are made by pressure_us76 only, for the execution time:
