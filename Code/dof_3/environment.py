@@ -1271,21 +1271,21 @@ def _Lprime_thin_grid_pressure(heights: list) -> list:
     for specie in species:
         if specie == "N2":
             # At discontinuity  point, M changes.
-            zone_a = [height for height in heights 
+            zone_a = [height for height in heights
                       if height <= env_const.discontinuity_point_1]
-            zone_b = [height for height in heights 
+            zone_b = [height for height in heights
                       if height > env_const.discontinuity_point_1]
             Lprime_a = _Lprime_thin_grid(specie, zone_a, env_const.M_o)
-            Lprime_b = _Lprime_thin_grid(specie, zone_b, 
+            Lprime_b = _Lprime_thin_grid(specie, zone_b,
                                          env_const.table_3["N2"][0])
             # Li'
             Lprime_thin_grid[specie] = Lprime_a + Lprime_b
 
         elif specie == "H":
             # H starts at 150km
-            LHprimeH_zero = [0 for height in heights 
+            LHprimeH_zero = [0 for height in heights
                               if height < env_const.lower_bound_H]
-            heights_H = [height for height in heights 
+            heights_H = [height for height in heights
                          if height >= env_const.lower_bound_H]
             # Li'
             LHprime = _Lprime_thin_grid(specie, heights_H, None)
@@ -1293,8 +1293,8 @@ def _Lprime_thin_grid_pressure(heights: list) -> list:
 
         else:
             # Li'
-            Lprime_thin_grid[specie] = _Lprime_thin_grid(specie, 
-                                                         heights, 
+            Lprime_thin_grid[specie] = _Lprime_thin_grid(specie,
+                                                         heights,
                                                          None)
 
     # Weighted Liprime terms computations
@@ -1303,17 +1303,17 @@ def _Lprime_thin_grid_pressure(heights: list) -> list:
         T = temperature_us76(height)
         Tprime = _temperature_gradient(height)
         weighted_Liprime = []
-         
+
         # Computing number density for each specie at this height
         for specie in species:
             if specie == "H" and height < env_const.lower_bound_H:
                 ni = 0
             else :
                 ni = interpolate_number_density(
-                            height, 
+                            height,
                             env_const.grid_species[specie]
                         )
-                
+
             species[specie] = ni
 
         number_density_sum = sum(species.values())
@@ -1391,8 +1391,8 @@ def optimal_heights_pressure(
     for boundary, precision_zone \
     in zip(zone_boundaries[1:], precision_per_zone, strict=False):
         # Computing the thin L' grid
-        height_thinLprimegrid = np.linspace(prev_boundary, 
-                                            boundary, 
+        height_thinLprimegrid = np.linspace(prev_boundary,
+                                            boundary,
                                             precision_zone)
         Lprime_thin_grid = _Lprime_thin_grid_pressure(height_thinLprimegrid)
 
@@ -1449,9 +1449,9 @@ def optimal_heights_pressure(
 
 def _pressure_grid(heights: np.ndarray) -> np.ndarray:
     """Compute exact pressure for grid of heights, corresponding to eq. 33c.
-    
+
     It computes the pressure with the equation 33c of the US76 standard for
-    the grid of heights passed as argument. 
+    the grid of heights passed as argument.
 
     Args:
         heights: The grid of height at which to compute the pressure, in m.
@@ -1464,15 +1464,16 @@ def _pressure_grid(heights: np.ndarray) -> np.ndarray:
             [height 3, pressure 3]
             ...
         ].
+
     """
     # Variables
     grid = []
     species = ["N2", "O2", "O", "He", "Ar", "H"]
     k = env_const.boltzman_k
-    
+
     for height in heights:
         # Variables
-        sum_number_densities = 0 
+        sum_number_densities = 0
         T = temperature_us76(height)
 
         # Computations
@@ -1495,12 +1496,12 @@ def _interpolate_pressure_1000km(
         grid: np.ndarray
         ) -> np.number:
     """Interpolate the pressure by using the pressure grid computed once.
-    
+
     It uses the pre computed grid for pressure and interpolates
     it to get the pressure at the specified height. It assumes that
-    the grid comes from the function _pressure_grid, which integrates 
-    checkings ensuring no errors is made. Another grid coming from 
-    elsewhere is not guaranteed to be correct and could lead to silent 
+    the grid comes from the function _pressure_grid, which integrates
+    checkings ensuring no errors is made. Another grid coming from
+    elsewhere is not guaranteed to be correct and could lead to silent
     errors.
 
     Args:
@@ -1521,15 +1522,15 @@ def pressure_us76(
         height: int | float | np.number
         ) -> int | float | np.number:
     """Compute the pressure for the US76 model.
-    
+
     The US76 atmosphere is divided in two main parts for pressure,
     the first one goes from the surface to 86km of geometric height.
-    The second part goes frome 86km to 1000km. It is sliced into 
+    The second part goes frome 86km to 1000km. It is sliced into
     several layers with different formulas.
-    This function is the result of a numerous ammount of functions working 
-    together to computes pressure. All of them are to be assumed private. 
-    For execution time reasons, checkings are only done in this function, 
-    if the private functions are used individualy, their might be errors 
+    This function is the result of a numerous ammount of functions working
+    together to computes pressure. All of them are to be assumed private.
+    For execution time reasons, checkings are only done in this function,
+    if the private functions are used individualy, their might be errors
     because they doesn't check the validity of the arguments they received.
 
     Args:
@@ -1541,6 +1542,7 @@ def pressure_us76(
     Raises:
         TypeError: If height is of wrong type.
         ValueError: If height is not between 0 and 1000km included.
+
     """
     # Checkings
     check.check_type([height], (int, float, np.number))
@@ -1553,7 +1555,7 @@ def pressure_us76(
     # Pressure above 86km excluded
     else:
         pressure = _interpolate_pressure_1000km(
-                            height, 
+                            height,
                             env_const.optimal_pressure_grid
                         )
 

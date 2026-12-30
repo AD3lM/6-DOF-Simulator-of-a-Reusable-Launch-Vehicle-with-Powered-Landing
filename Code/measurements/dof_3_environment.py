@@ -509,17 +509,17 @@ def save_grid(grid: np.ndarray, directory: str, file_name: str) -> Path:
 
 directory_number_density_grid = None # Put your own directory here
 
-#save_grid(grid_N2, directory_number_density_grid, 
+#save_grid(grid_N2, directory_number_density_grid,
 #           "optimal_grid_N2_901_20001")
-#save_grid(grid_O2, directory_number_density_grid, 
+#save_grid(grid_O2, directory_number_density_grid,
 #           "optimal_grid_O2_901_20001")
-#save_grid(grid_O,  directory_number_density_grid, 
+#save_grid(grid_O,  directory_number_density_grid,
 #           "optimal_grid_O_901_20001")
-#save_grid(grid_Ar, directory_number_density_grid, 
+#save_grid(grid_Ar, directory_number_density_grid,
 #           "optimal_grid_Ar_901_20001")
-#save_grid(grid_He, directory_number_density_grid, 
+#save_grid(grid_He, directory_number_density_grid,
 #           "optimal_grid_He_901_20001")
-#save_grid(grid_H,  directory_number_density_grid, 
+#save_grid(grid_H,  directory_number_density_grid,
 #           "optimal_grid_H_901_20001")
 
 # ----------------------------------------------------------------------
@@ -542,5 +542,5 @@ def pressure_grid_constructor(
 
 pressure_grid = pressure_grid_constructor(901, 20001)
 directory_pressure_grid = None # Put your own directory here
-save_grid(pressure_grid, directory_pressure_grid, 
+save_grid(pressure_grid, directory_pressure_grid,
           "optimal_pressure_grid_901_20001")
